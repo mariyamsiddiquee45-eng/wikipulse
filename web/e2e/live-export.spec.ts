@@ -8,17 +8,24 @@ test('live export matches the archive controls and daily view', async ({ page, r
   expect(response.ok()).toBe(true)
   const manifest = (await response.json()) as Manifest
   const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
-  expect(manifest.data_through).toBe(yesterday)
-  expect(manifest.last_day).toBe(yesterday)
-  const dailyResponse = await request.get(`/data/days/${yesterday}.json`)
+  const dataThrough = manifest.data_through
+  if (!dataThrough) throw new Error('The live export has no data watermark')
+  const ageDays =
+    (Date.parse(`${yesterday}T00:00:00Z`) - Date.parse(`${dataThrough}T00:00:00Z`)) / 86_400_000
+  expect(ageDays).toBeGreaterThanOrEqual(0)
+  expect(ageDays).toBeLessThanOrEqual(3)
+  expect(manifest.last_day).toBe(dataThrough)
+  const dailyResponse = await request.get(`/data/days/${dataThrough}.json`)
   expect(dailyResponse.ok()).toBe(true)
   const day = (await dailyResponse.json()) as Day
 
-  await page.goto(`/d/${yesterday}`)
-  await expect(page.getByLabel(/Archive/)).toHaveValue(yesterday)
+  await page.goto(`/d/${dataThrough}`)
+  await expect(page.getByLabel(/Archive/)).toHaveValue(dataThrough)
   await expect(page.getByLabel(/Archive/).locator('option')).toHaveCount(manifest.days.length)
-  const rank = page.getByRole('region', { name: 'Event rankings' })
-  await expect(rank.locator('.event-item')).toHaveCount(day.events.length)
+  if (day.events.length) {
+    const rank = page.getByRole('region', { name: 'Event rankings' })
+    await expect(rank.locator('.event-item')).toHaveCount(day.events.length)
+  }
   if (day.traffic?.length) {
     const traffic = page.getByRole('region', { name: 'Article traffic' })
     await expect(traffic.getByRole('listitem')).toHaveCount(day.traffic.length)

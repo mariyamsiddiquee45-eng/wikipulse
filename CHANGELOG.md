@@ -3,6 +3,17 @@
 All notable changes to WikiPulse. Generated from conventional commits with git-cliff.
 ## [Unreleased]
 
+- Add a status page with archive coverage and publication warnings.
+- Add an RSS feed, per-day and per-article CSV downloads, and prerendered route metadata.
+- Add a 404 page and canonical and social metadata for archive routes.
+- Fetch candidate history and article summaries with bounded concurrency.
+- Make inline links distinguishable without relying on color.
+- Fix daily-header overflow on narrow screens.
+- Publish partial exports with warnings instead of blocking on one source failure.
+- Fail closed when no export exists; require an explicit fixture build.
+- Accept a bounded staleness window for production builds.
+- Report archive coverage gaps in the published status.
+- Allow backfills to skip missing edit analytics without failing.
 - Add a guarded daily publication command for real Wikimedia exports.
 - Add a light-only archive dashboard with sortable rankings and date-aware traffic charts.
 - Replace pretrained grouping with deterministic same-day title matching.

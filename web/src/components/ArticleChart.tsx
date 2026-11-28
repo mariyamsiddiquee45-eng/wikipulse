@@ -2,6 +2,7 @@ import { scaleLinear } from 'd3-scale'
 import { line } from 'd3-shape'
 import { useState } from 'react'
 import type { Article } from '../data/types'
+import { downloadCsv, toCsv } from '../lib/csv'
 import { formatDate, formatNumber } from '../lib/format'
 
 const DAY = 86_400_000
@@ -60,6 +61,18 @@ export function ArticleChart({ article }: { article: Article }) {
       .x((point) => x(point.day))
       .y((point) => y(point[metric] ?? 0))(points)
   const ticks = Array.from(new Set([first, points[Math.floor(points.length / 2)], last]))
+  const exportCsv = () => {
+    const rows = points.map((point) => [
+      point.date,
+      point.views,
+      point.expected === null ? null : Math.round(point.expected),
+      point.spike ? 'true' : 'false',
+    ])
+    downloadCsv(
+      `${article.slug}-pageviews.csv`,
+      toCsv(['date_utc', 'views', 'weekday_median', 'detected_spike'], rows),
+    )
+  }
 
   return (
     <>
@@ -75,6 +88,9 @@ export function ArticleChart({ article }: { article: Article }) {
             ))}
           </select>
         </label>
+        <button type="button" className="button" onClick={exportCsv}>
+          Download CSV
+        </button>
       </div>
       <figure className="chart-card">
         <svg

@@ -8,7 +8,7 @@ RUN cd web && npm ci
 
 COPY web ./web
 COPY schemas ./schemas
-RUN cd web && npm run build
+RUN cd web && WIKIPULSE_USE_FIXTURES=1 npm run build
 
 FROM nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
 

@@ -75,6 +75,10 @@ by title and description in the browser.
 The dashboard uses a single light theme with design tokens in `web/src/styles/tokens.css`.
 Article charts plot observations against a recent weekday baseline on a UTC date axis.
 
+The build writes a route-specific HTML copy for every published day, event, and article with
+its title, description, canonical URL, and social metadata. The React app remains
+client-rendered. The same build writes an RSS feed for recent events and a `404.html` fallback.
+
 ## Hosting and security
 
 - Cloudflare Pages, direct upload of `web/dist`.

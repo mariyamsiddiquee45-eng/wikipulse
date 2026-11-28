@@ -49,6 +49,7 @@ web/lhci-results/
 web/public/data/
 /web/public/sitemap.xml
 /web/public/robots.txt
+/web/public/feed.xml
 npm-debug.log*
 yarn-error.log*
 pnpm-debug.log*

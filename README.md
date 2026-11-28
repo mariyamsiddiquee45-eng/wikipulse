@@ -10,9 +10,11 @@ Not affiliated with Wikipedia or the Wikimedia Foundation.
 
 ## Status
 
-The repository includes a local fixture for development. A production release requires
-a fresh export from Wikimedia. The event classifier remains experimental. The forecast
-benchmark reports comparisons against simple baselines from a date-held-out test period.
+The repository ships committed fixtures only; generated archives are not committed. A local
+production-style build uses real Wikimedia data through `scripts/backfill-local.sh`, which
+publishes coverage gaps, partial candidate caps, and non-blocking source failures in
+`status.json`. The event classifier remains experimental. The forecast benchmark reports
+comparisons against simple baselines from a date-held-out test period.
 
 ## Layout
 
@@ -39,7 +41,7 @@ uv sync --project pipeline
 npm ci --prefix web
 
 # build the demo window (see docs/runbook.md for the full five years)
-uv run --project pipeline wikipulse ingest --start 2026-11-18 --end 2026-11-25
+uv run --project pipeline wikipulse ingest --start 2026-11-18 --end 2026-11-25 --no-require-edits
 uv run --project pipeline wikipulse history --start 2026-11-23 --end 2026-11-25 --lookback 120
 uv run --project pipeline wikipulse detect --start 2026-11-23 --end 2026-11-25
 uv run --project pipeline wikipulse cluster --start 2026-11-23 --end 2026-11-25
@@ -64,6 +66,9 @@ uv run pip-audit --skip-editable
 cd ../web
 npm run check
 npx playwright test
+
+# Without a real export, build the committed fixtures explicitly.
+WIKIPULSE_USE_FIXTURES=1 npm run check
 npx lhci autorun
 ```
 

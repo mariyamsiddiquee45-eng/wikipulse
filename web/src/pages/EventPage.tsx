@@ -130,19 +130,6 @@ export function EventPage() {
           })}
         </ul>
       </section>
-      {day === '2024-07-27' &&
-      event.members.some((member) => member.article === '2024_Summer_Olympics') ? (
-        <section className="card">
-          <h2>Documented context</h2>
-          <p>
-            The Paris Olympics opening ceremony took place on 26 July 2024, a day before the spike.
-            The timing provides context for the rise in views.
-          </p>
-          <a href="https://www.olympics.com/ioc/news/paris-2024-olympic-games-opening-ceremony-flame-cauldron">
-            Read the International Olympic Committee’s account
-          </a>
-        </section>
-      ) : null}
       {event.extract.text ? (
         <section className="card">
           <blockquote className="extract">{event.extract.text}</blockquote>

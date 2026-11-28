@@ -31,6 +31,29 @@ test.describe('public pages', () => {
     await page.getByLabel('Period').selectOption('30')
     await page.getByText('Daily values').click()
     await expect(page.getByRole('columnheader', { name: 'Weekday median' })).toBeVisible()
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download CSV' }).click()
+    const download = await downloadPromise
+    expect(download.suggestedFilename()).toMatch(/pageviews\.csv$/)
+  })
+
+  test('archive lists published days', async ({ page }) => {
+    await page.goto('/archive')
+    await expect(page.getByRole('heading', { level: 1, name: 'Archive' })).toBeVisible()
+    await expect(page.locator('.archive-list a').first()).toBeVisible()
+  })
+
+  test('status page reports archive coverage and warnings', async ({ page }) => {
+    await page.goto('/status')
+    await expect(page.getByRole('heading', { name: 'Status' })).toBeVisible()
+    await expect(page.getByText('Test fixture data.')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Archive' })).toBeVisible()
+  })
+
+  test('feed is published', async ({ request }) => {
+    const response = await request.get('/feed.xml')
+    expect(response.ok()).toBeTruthy()
+    expect(await response.text()).toContain('<rss version="2.0">')
   })
 
   test('search finds an indexed article', async ({ page }) => {

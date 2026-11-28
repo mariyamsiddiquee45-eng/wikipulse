@@ -59,6 +59,15 @@ a:visited {
   color: var(--wp-link-visited);
 }
 
+p a,
+li a,
+.prose a,
+.notice a,
+.attribution a {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
 :focus-visible {
   outline: 3px solid var(--wp-focus);
   outline-offset: 2px;
@@ -595,6 +604,7 @@ th {
 
 .stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 
@@ -618,6 +628,17 @@ th {
 
   .search-submit {
     margin-inline-start: auto;
+  }
+}
+
+@media (max-width: 720px) {
+  .daily-heading {
+    grid-template-columns: 1fr;
+  }
+
+  .daily-heading > *,
+  .archive-panel {
+    min-width: 0;
   }
 }
 
@@ -860,6 +881,15 @@ th {
   color: var(--wp-accent-contrast);
   background: var(--wp-accent);
   border-color: var(--wp-accent);
+}
+
+.archive-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.4rem 1rem;
 }
 
 .traffic-list {

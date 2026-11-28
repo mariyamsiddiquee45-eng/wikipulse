@@ -476,12 +476,26 @@ def _status_document(
     data_through: date | None,
 ) -> dict[str, Any]:
     row = connection.execute(
-        "SELECT finished_at, ok FROM runs WHERE finished_at IS NOT NULL "
+        "SELECT finished_at, ok, failures FROM runs WHERE finished_at IS NOT NULL "
         "ORDER BY finished_at DESC LIMIT 1"
     ).fetchone()
     last_run = row[0].isoformat() + "Z" if row is not None and row[0] is not None else None
     ok = bool(row[1]) if row is not None else True
     warnings: list[str] = []
+    if row is not None and row[2]:
+        try:
+            run_failures = json.loads(str(row[2]))
+        except json.JSONDecodeError:
+            run_failures = []
+        if run_failures:
+            warnings.append(
+                f"Last run recorded {len(run_failures)} warnings; first: {run_failures[0]}"
+            )
+    if settings.max_candidates_per_day < 200:
+        warnings.append(
+            f"Candidate selection is capped at {settings.max_candidates_per_day} per day; "
+            "traffic coverage is partial."
+        )
     if not (settings.models_dir / "classifier.joblib").exists():
         warnings.append("Classifier is not trained; rule-based scores are shown.")
     labels = load_labels(SCHEMA_DIR.parent / "labels" / "labels.csv")
@@ -496,6 +510,16 @@ def _status_document(
             warnings.append("Edit analytics are missing for some recent days.")
     if data_through is None:
         warnings.append("No complete pageview day has been ingested.")
+    span = connection.execute(
+        "SELECT min(day), max(day), count(*) FROM days WHERE top_ok"
+    ).fetchone()
+    if span is not None and span[0] is not None and span[1] is not None:
+        expected = (span[1] - span[0]).days + 1
+        missing = expected - int(span[2])
+        if missing > 0:
+            warnings.append(
+                f"Archive is missing {missing} pageview days between {span[0]} and {span[1]}."
+            )
     return {
         "schema_version": SCHEMA_VERSION,
         "last_run": last_run,

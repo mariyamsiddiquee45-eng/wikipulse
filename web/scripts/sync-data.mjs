@@ -14,13 +14,25 @@ if (requireExport && useFixtures) throw new Error('Choose either a real export o
 if (requireExport) {
   const manifest = JSON.parse(readFileSync(join(exportSource, 'manifest.json'), 'utf8'))
   const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
+  const maxStalenessDays = Number(process.env.WIKIPULSE_MAX_STALENESS_DAYS ?? 3)
+  if (!Number.isInteger(maxStalenessDays) || maxStalenessDays < 0 || maxStalenessDays > 7) {
+    throw new Error('WIKIPULSE_MAX_STALENESS_DAYS must be an integer from 0 to 7.')
+  }
+  const dataThrough = manifest.data_through
+  const ageDays = dataThrough
+    ? (Date.parse(`${yesterday}T00:00:00Z`) - Date.parse(`${dataThrough}T00:00:00Z`)) / 86_400_000
+    : Number.NaN
   if (
     manifest.schema_version !== 1 ||
-    manifest.data_through !== yesterday ||
-    manifest.last_day !== yesterday ||
-    !manifest.days.includes(yesterday)
+    !Number.isFinite(ageDays) ||
+    ageDays < 0 ||
+    ageDays > maxStalenessDays ||
+    manifest.last_day !== dataThrough ||
+    !manifest.days.includes(dataThrough)
   ) {
-    throw new Error(`Production requires a complete WikiPulse export for ${yesterday} UTC.`)
+    throw new Error(
+      `Production requires a complete WikiPulse export within ${maxStalenessDays} days of ${yesterday} UTC.`,
+    )
   }
   const files = new Set()
   for (const record of manifest.files) {
@@ -50,27 +62,28 @@ if (requireExport) {
   const status = JSON.parse(readFileSync(join(exportSource, 'status.json'), 'utf8'))
   if (
     status.ok !== true ||
-    status.data_through !== yesterday ||
+    status.data_through !== dataThrough ||
     !Number.isFinite(Date.parse(status.last_run))
   ) {
-    throw new Error('Production requires a successful pipeline run.')
+    throw new Error('Production requires a successful pipeline run for the exported data.')
   }
   rmSync(target, { recursive: true, force: true })
   for (const path of ['manifest.json', ...files]) {
     cpSync(join(exportSource, path), join(target, path))
   }
-  console.log(`Validated and copied ${files.size} export files for ${yesterday} UTC.`)
+  console.log(`Validated and copied ${files.size} export files for ${dataThrough} UTC.`)
 } else {
-  const source =
-    !useFixtures && existsSync(join(exportSource, 'manifest.json')) ? exportSource : fixtureSource
+  const hasExport = existsSync(join(exportSource, 'manifest.json'))
+  if (!hasExport && !useFixtures) {
+    throw new Error(
+      'No data/export found. Run the pipeline or set WIKIPULSE_USE_FIXTURES=1 for fixture data.',
+    )
+  }
+  const source = hasExport ? exportSource : fixtureSource
   rmSync(target, { recursive: true, force: true })
   cpSync(source, target, { recursive: true })
-  if (source === fixtureSource) {
-    console.warn(
-      useFixtures
-        ? 'Using committed test fixtures.'
-        : 'No data/export found; using committed test fixtures.',
-    )
+  if (!hasExport) {
+    console.warn('Using committed test fixtures.')
   } else {
     console.log(`Copied export data to ${target}`)
   }

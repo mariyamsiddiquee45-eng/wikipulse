@@ -4,6 +4,7 @@ import { DateScrubber } from '../components/DateScrubber'
 import { RankedList } from '../components/RankedList'
 import { EmptyState, ErrorState, LoadingBlock } from '../components/States'
 import { useDay, useManifest } from '../data/hooks'
+import { downloadCsv, toCsv } from '../lib/csv'
 import { formatDate } from '../lib/format'
 import { usePageMeta } from '../lib/usePageMeta'
 import { NotFoundPage } from './NotFoundPage'
@@ -50,6 +51,39 @@ export function DayPage() {
   }
   if (day.status === 'error') return <ErrorState message={day.error} retry={day.retry} />
 
+  const exportEvents = () => {
+    const rows = day.data.events.flatMap((event) =>
+      event.members.map((member) => [
+        day.data.day,
+        event.id,
+        event.label,
+        member.article,
+        member.title,
+        member.views,
+        member.baseline === null ? null : Math.round(member.baseline),
+        member.z_score === null ? null : member.z_score.toFixed(2),
+        member.type,
+      ]),
+    )
+    downloadCsv(
+      `wikipulse-${day.data.day}.csv`,
+      toCsv(
+        [
+          'date_utc',
+          'event_id',
+          'event_label',
+          'article',
+          'title',
+          'views',
+          'baseline',
+          'z_score',
+          'type',
+        ],
+        rows,
+      ),
+    )
+  }
+
   return (
     <div className="stack">
       <header className="day-header">
@@ -69,7 +103,14 @@ export function DayPage() {
         </section>
       ) : null}
       <section className="card" aria-label={`Events on ${formatDate(day.data.day)}`}>
-        <h2>Detected spikes</h2>
+        <div className="row">
+          <h2>Detected spikes</h2>
+          {day.data.events.length ? (
+            <button type="button" className="button" onClick={exportEvents}>
+              Download CSV
+            </button>
+          ) : null}
+        </div>
         {day.data.events.length ? (
           <RankedList events={day.data.events} />
         ) : (

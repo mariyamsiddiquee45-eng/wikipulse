@@ -42,7 +42,7 @@ def make_observations(
 ) -> list[Observation]:
     """Use calendar-day lags and exclude targets with insufficient prior history."""
     if not 1 <= availability_lag <= 7 or start > end:
-        raise ValueError("Require an availability lag of 1–7 days and start at or before end.")
+        raise ValueError("Require an availability lag of 1-7 days and start at or before end.")
     rows = []
     for article, observations in sorted(series.items()):
         for day, views in sorted(observations.items()):

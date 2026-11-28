@@ -22,6 +22,30 @@ class FakeSummaryClient:
         )
 
 
+def test_parallel_summaries_use_a_factory_per_worker() -> None:
+    connection = duckdb.connect(":memory:")
+    db.init_schema(connection)
+    clients: list[FakeSummaryClient] = []
+
+    def factory() -> FakeSummaryClient:
+        client = FakeSummaryClient()
+        clients.append(client)
+        return client
+
+    result = ensure_summaries(
+        connection,
+        FakeSummaryClient(),
+        ["Alpha", "Beta", "Gamma", "Delta"],
+        workers=2,
+        client_factory=factory,
+    )
+
+    assert result == (4, 0)
+    assert 1 <= len(clients) <= 2
+    count = connection.execute("SELECT count(*) FROM article_meta").fetchone()
+    assert count == (4,)
+
+
 def test_summaries_are_fetched_once() -> None:
     connection = duckdb.connect(":memory:")
     db.init_schema(connection)

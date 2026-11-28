@@ -47,6 +47,13 @@ Articles whose slug starts with the shard prefix: slug, title, description, sour
 last active day. The client loads only the shard for the first two normalized characters of
 the query.
 
+### Status
+
+`status.json` records the last run, whether it published, the data watermark, and a warning
+list. Warnings include missing pageview days, unavailable edit analytics, a reduced
+candidate cap, and non-blocking source failures from the last run. The site shows them on
+`/status`.
+
 ### Methods
 
 Detector thresholds, label counts and classes, the latest classifier metadata and metrics

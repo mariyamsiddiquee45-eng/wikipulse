@@ -9,6 +9,9 @@ const HomePage = lazy(() =>
 const DayPage = lazy(() =>
   import('./pages/DayPage').then((module) => ({ default: module.DayPage })),
 )
+const ArchivePage = lazy(() =>
+  import('./pages/ArchivePage').then((module) => ({ default: module.ArchivePage })),
+)
 const EventPage = lazy(() =>
   import('./pages/EventPage').then((module) => ({ default: module.EventPage })),
 )
@@ -20,6 +23,9 @@ const SearchPage = lazy(() =>
 )
 const MethodsPage = lazy(() =>
   import('./pages/MethodsPage').then((module) => ({ default: module.MethodsPage })),
+)
+const StatusPage = lazy(() =>
+  import('./pages/StatusPage').then((module) => ({ default: module.StatusPage })),
 )
 const AboutPage = lazy(() =>
   import('./pages/AboutPage').then((module) => ({ default: module.AboutPage })),
@@ -54,10 +60,12 @@ function App() {
           <Route element={<Layout />}>
             <Route index element={<HomePage />} />
             <Route path="d/:date" element={<DayPage />} />
+            <Route path="archive" element={<ArchivePage />} />
             <Route path="e/:id" element={<EventPage />} />
             <Route path="a/:slug" element={<ArticlePage />} />
             <Route path="search" element={<SearchPage />} />
             <Route path="methods" element={<MethodsPage />} />
+            <Route path="status" element={<StatusPage />} />
             <Route path="about" element={<AboutPage />} />
             <Route path="privacy" element={<PrivacyPage />} />
             <Route path="*" element={<NotFoundPage />} />

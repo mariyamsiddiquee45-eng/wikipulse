@@ -30,6 +30,7 @@ class DailySummary:
     events: int = 0
     articles: int = 0
     export: ExportSummary | None = None
+    warnings: list[str] = field(default_factory=list)
     failures: list[str] = field(default_factory=list)
 
 
@@ -40,7 +41,7 @@ def run_daily(
     ingest_days: int = 7,
     window_days: int = 3,
 ) -> DailySummary:
-    """Ingest, detect, score, cluster and export; exits non-zero via the caller on failure."""
+    """Ingest, detect, score, cluster and export; non-blocking source failures become warnings."""
     if not 1 <= window_days <= ingest_days:
         raise ValueError("Require 1 <= window days <= ingest days")
     source = client or WikimediaClient(settings)
@@ -59,7 +60,7 @@ def run_daily(
             require_edits=False,
         )
         summary.ingested_days = ingest.days_ingested
-        summary.failures.extend(ingest.failures)
+        summary.warnings.extend(ingest.failures)
 
         candidates = []
         current = window_start
@@ -68,7 +69,7 @@ def run_daily(
             current += timedelta(days=1)
         summary.candidates = len(candidates)
         history = fetch_candidate_history(settings, source, connection, candidates)
-        summary.failures.extend(history.failures)
+        summary.warnings.extend(history.failures)
 
         features, inserted = detect_range(connection, settings, window_start, end)
         summary.spikes = inserted
@@ -82,14 +83,21 @@ def run_daily(
                 [window_start, end],
             ).fetchall()
         ]
-        ensure_summaries(connection, source, spike_articles)
+        _, summary_failures = ensure_summaries(connection, source, spike_articles)
+        if summary_failures:
+            summary.warnings.append(f"{summary_failures} article summaries are unavailable.")
         events = cluster_range(connection, window_start, end)
         summary.events = len(events)
         summary.articles = len(spike_articles)
+
+        available = connection.execute("SELECT count(*) FROM days WHERE top_ok").fetchone()
+        if available is None or int(available[0]) == 0:
+            raise RuntimeError("No complete pageview days are available to export")
+
         db.finish_run(
             connection,
             run_id,
-            ok=not summary.failures,
+            ok=True,
             counts={
                 "days": summary.ingested_days,
                 "candidates": summary.candidates,
@@ -97,10 +105,9 @@ def run_daily(
                 "spikes": summary.spikes,
                 "events": summary.events,
             },
-            failures=summary.failures,
+            failures=summary.warnings,
         )
-        if not summary.failures:
-            summary.export = export_all(settings, connection)
+        summary.export = export_all(settings, connection)
         return summary
     except Exception as exc:
         db.finish_run(
@@ -108,7 +115,7 @@ def run_daily(
             run_id,
             ok=False,
             counts={},
-            failures=[*summary.failures, str(exc)],
+            failures=[*summary.warnings, *summary.failures, str(exc)],
         )
         logger.exception("Daily run failed")
         raise

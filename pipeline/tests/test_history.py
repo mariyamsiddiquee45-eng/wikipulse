@@ -62,6 +62,38 @@ def test_history_fetch_stores_rows_and_then_skips(tmp_path: Path) -> None:
     assert has_baseline(connection, "Alpha", day)
 
 
+def test_parallel_history_uses_a_factory_per_worker(tmp_path: Path) -> None:
+    settings = Settings(data_dir=tmp_path / "data", request_delay_seconds=0.0)
+    connection = duckdb.connect(":memory:")
+    db.init_schema(connection)
+    day = date(2024, 1, 31)
+    candidates = [
+        Candidate(day=day, article=f"Article_{index}", views=1000, rank=index + 1, reasons=())
+        for index in range(6)
+    ]
+    clients: list[StubHistory] = []
+
+    def factory() -> StubHistory:
+        client = StubHistory()
+        clients.append(client)
+        return client
+
+    summary = fetch_candidate_history(
+        settings,
+        StubHistory(),
+        connection,
+        candidates,
+        lookback_days=35,
+        workers=2,
+        client_factory=factory,
+    )
+
+    assert summary.articles_fetched == 6
+    assert summary.rows == 6 * 36
+    assert 1 <= len(clients) <= 2
+    assert all(has_baseline(connection, f"Article_{index}", day) for index in range(6))
+
+
 def test_missing_target_day_is_fetched_even_when_baseline_exists(tmp_path: Path) -> None:
     settings = Settings(data_dir=tmp_path / "data")
     connection = duckdb.connect(":memory:")

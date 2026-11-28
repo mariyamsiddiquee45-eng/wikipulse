@@ -19,9 +19,7 @@ def test_lags_follow_calendar_and_exclude_future_values() -> None:
 def test_forecast_benchmark_compares_common_dates_and_reports_coverage() -> None:
     start = date(2024, 1, 1)
     series = {
-        name: {
-            start + timedelta(days=i): scale * (1 + i % 7) for i in range(120)
-        }
+        name: {start + timedelta(days=i): scale * (1 + i % 7) for i in range(120)}
         for name, scale in (("Low", 100), ("Mid", 1000), ("High", 10000))
     }
     first, last = start + timedelta(days=30), start + timedelta(days=119)

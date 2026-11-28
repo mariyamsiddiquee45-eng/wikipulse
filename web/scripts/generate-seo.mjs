@@ -11,8 +11,9 @@ if (!configuredOrigin) {
   process.exit(0)
 }
 const url = new URL(configuredOrigin)
-if (url.protocol !== 'https:' || url.href !== `${url.origin}/`) {
-  throw new Error('WIKIPULSE_SITE_URL must be a public HTTPS origin.')
+const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
+if ((url.protocol !== 'https:' && !local) || url.href !== `${url.origin}/`) {
+  throw new Error('WIKIPULSE_SITE_URL must be a public HTTPS origin or a local HTTP origin.')
 }
 const siteUrl = url.origin
 const exportDir = resolve(import.meta.dirname, '../public/data')
@@ -22,8 +23,14 @@ if (!existsSync(manifestPath)) {
   process.exit(0)
 }
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-const urls = ['/', '/methods', '/about', '/privacy']
-for (const day of manifest.days) urls.push(`/d/${day}`)
+const urls = ['/', '/archive', '/methods', '/status', '/about', '/privacy']
+for (const day of manifest.days) {
+  urls.push(`/d/${day}`)
+  const dayPath = resolve(exportDir, 'days', `${day}.json`)
+  if (!existsSync(dayPath)) continue
+  const document = JSON.parse(readFileSync(dayPath, 'utf8'))
+  for (const event of document.events) urls.push(`/e/${event.id}`)
+}
 for (const { path } of manifest.files) {
   const article = /^articles\/[a-z0-9-]{1,2}\/([a-z0-9-]+)\.json$/.exec(path)
   if (article) urls.push(`/a/${article[1]}`)

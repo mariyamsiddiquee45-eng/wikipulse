@@ -29,11 +29,1098 @@ export interface WikiPulseDay {
   /**
    * @maxItems 20
    */
-  traffic?: {
-    slug: string;
-    title: string;
-    views: number;
-  }[];
+  traffic?:
+    | []
+    | [
+        {
+          slug: string;
+          title: string;
+          views: number;
+        }
+      ]
+    | [
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        }
+      ]
+    | [
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        }
+      ]
+    | [
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        }
+      ]
+    | [
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        }
+      ]
+    | [
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        }
+      ]
+    | [
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        }
+      ]
+    | [
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        }
+      ]
+    | [
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        }
+      ]
+    | [
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        }
+      ]
+    | [
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        }
+      ]
+    | [
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        }
+      ]
+    | [
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        }
+      ]
+    | [
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        }
+      ]
+    | [
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        }
+      ]
+    | [
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        }
+      ]
+    | [
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        }
+      ]
+    | [
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        }
+      ]
+    | [
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        }
+      ]
+    | [
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        },
+        {
+          slug: string;
+          title: string;
+          views: number;
+        }
+      ];
   events: {
     id: string;
     label: string;

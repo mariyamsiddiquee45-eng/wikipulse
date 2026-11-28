@@ -45,6 +45,7 @@ export function Layout() {
             <NavLink to="/" end>
               Today
             </NavLink>
+            <NavLink to="/archive">Archive</NavLink>
             <NavLink to="/methods">Methods</NavLink>
             <NavLink to="/about">About</NavLink>
           </nav>
@@ -83,8 +84,9 @@ export function Layout() {
           </div>
           <div>
             <p>
-              <Link to="/methods">Methods</Link> · <Link to="/about">About</Link> ·{' '}
-              <Link to="/privacy">Privacy</Link>
+              <Link to="/methods">Methods</Link> · <Link to="/status">Status</Link> ·{' '}
+              <Link to="/about">About</Link> · <Link to="/privacy">Privacy</Link> ·{' '}
+              <a href="/feed.xml">Feed</a>
             </p>
             <p>Not affiliated with Wikipedia or the Wikimedia Foundation.</p>
           </div>

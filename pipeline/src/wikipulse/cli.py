@@ -79,6 +79,13 @@ def ingest(
         float | None, typer.Option(help="History window in years, overrides --days.")
     ] = None,
     force: Annotated[bool, typer.Option(help="Refetch days already marked complete.")] = False,
+    require_edits: Annotated[
+        bool,
+        typer.Option(
+            "--require-edits/--no-require-edits",
+            help="Fail when edit analytics are unavailable for a requested day.",
+        ),
+    ] = True,
 ) -> None:
     """Ingest top pageviews and daily edit analytics into DuckDB."""
     _configure_logging()
@@ -89,7 +96,9 @@ def ingest(
     client = WikimediaClient(settings)
     connection = db.connect(settings)
     run_id = db.start_run(connection, "ingest")
-    summary = backfill(settings, client, connection, begin, finish, force=force)
+    summary = backfill(
+        settings, client, connection, begin, finish, force=force, require_edits=require_edits
+    )
     counts = {
         "top_daily": summary.top_rows,
         "edits": summary.edit_rows,
@@ -122,6 +131,14 @@ def history(
     force: Annotated[
         bool, typer.Option(help="Refetch articles that already have a baseline.")
     ] = False,
+    workers: Annotated[
+        int,
+        typer.Option(
+            min=1,
+            max=8,
+            help="Concurrent fetch workers; 1 keeps requests strictly sequential.",
+        ),
+    ] = 1,
 ) -> None:
     """Fetch per-article history for new entrants, rank movers and recent spikes."""
     _configure_logging()
@@ -137,7 +154,14 @@ def history(
         all_candidates.extend(select_candidates(connection, current, settings))
         current += timedelta(days=1)
     summary = fetch_candidate_history(
-        settings, client, connection, all_candidates, lookback_days=lookback, force=force
+        settings,
+        client,
+        connection,
+        all_candidates,
+        lookback_days=lookback,
+        force=force,
+        workers=workers,
+        client_factory=(lambda: WikimediaClient(settings)) if workers > 1 else None,
     )
     db.finish_run(
         connection,
@@ -296,6 +320,14 @@ def cluster(
     start: Annotated[str | None, typer.Option(help="First day, YYYY-MM-DD.")] = None,
     end: Annotated[str | None, typer.Option(help="Last day, YYYY-MM-DD.")] = None,
     days: Annotated[int, typer.Option(help="Number of days ending at the last complete day.")] = 7,
+    workers: Annotated[
+        int,
+        typer.Option(
+            min=1,
+            max=8,
+            help="Concurrent summary workers; 1 keeps requests strictly sequential.",
+        ),
+    ] = 1,
 ) -> None:
     """Fetch summaries and group daily pageview spikes."""
     _configure_logging()
@@ -310,7 +342,13 @@ def cluster(
             "SELECT DISTINCT article FROM spikes WHERE day BETWEEN ? AND ?", [begin, finish]
         ).fetchall()
     ]
-    fetched, failed = ensure_summaries(connection, client, articles)
+    fetched, failed = ensure_summaries(
+        connection,
+        client,
+        articles,
+        workers=workers,
+        client_factory=(lambda: WikimediaClient(settings)) if workers > 1 else None,
+    )
     events = cluster_range(connection, begin, finish)
     db.finish_run(
         connection,
@@ -382,7 +420,10 @@ def run_daily_command(
             f"Exported {summary.export.files} files to {summary.export.output_dir}; "
             f"warnings {len(summary.export.warnings)}."
         )
-    if summary.failures:
+    if summary.warnings:
+        for warning in summary.warnings:
+            typer.echo(warning, err=True)
+    if summary.failures or summary.export is None:
         for failure in summary.failures:
             typer.echo(failure, err=True)
         raise typer.Exit(code=1)

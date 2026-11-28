@@ -12,6 +12,9 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  WIKIPULSE_USE_FIXTURES: "1"
+
 jobs:
   pipeline:
     name: pipeline

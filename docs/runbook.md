@@ -26,12 +26,32 @@ Commands run from the repository root unless noted. The CLI is installed in
 Top pageviews and edit analytics for five years:
 
 ```sh
-uv run --project pipeline wikipulse ingest --years 5
+uv run --project pipeline wikipulse ingest --years 5 --no-require-edits
 ```
+
+Edit analytics publish roughly two months late. `--no-require-edits` keeps a backfill from
+failing on that expected gap; `run-daily` retries the edit source on later runs.
 
 The backfill is idempotent and resumable: completed days are skipped, and a killed process
 can be restarted. Edit analytics lag, so the newest days remain incomplete and are retried
 on later runs.
+
+A full local window, including candidate history, detection, clustering, and export:
+
+```sh
+scripts/backfill-local.sh 2026-08-29 2026-11-26 120 4
+```
+
+The script continues past expected missing top days or edit analytics, then fails only
+when detection, clustering, or export cannot complete.
+
+For a first local build, reduce the candidate cap to finish the history fetch sooner. The
+export records a warning that coverage is partial, and a later run with the default cap
+fills the remaining articles:
+
+```sh
+WIKIPULSE_MAX_CANDIDATES_PER_DAY=60 scripts/backfill-local.sh 2026-08-29 2026-11-26 120 4
+```
 
 Per-article history is fetched for candidates, not for all articles:
 
@@ -56,8 +76,10 @@ uv run --project pipeline wikipulse run-daily --ingest-days 7 --window-days 3
 ```
 
 It ingests missing days, refreshes candidate history, detects spikes, scores them if a model
-exists, fetches summaries, clusters events, and validates the export. It exits non-zero on a
-failed run and writes `data/export/status.json`.
+exists, fetches summaries, clusters events, and validates the export. Source failures such as
+late edit analytics or one failed article fetch are recorded as warnings and the export still
+publishes. It exits non-zero only when no export can be built, and writes
+`data/export/status.json`.
 
 ## Containers
 
@@ -101,7 +123,8 @@ npm run dev --prefix web
 ```
 
 This copies `data/export` to `web/public/data`, generates the synchronous bootstrap and
-serves the app. If there is no export, committed test fixtures are used.
+serves the app. A build without an export fails; set `WIKIPULSE_USE_FIXTURES=1` to build the
+committed test fixtures instead.
 
 Production preview:
 
@@ -109,6 +132,17 @@ Production preview:
 npm run build --prefix web
 npm run preview --prefix web
 ```
+
+## Local verification
+
+After a real export, run every gate against that export:
+
+```sh
+scripts/verify-local.sh
+```
+
+It runs the Python checks, the production web build against the validated export, the live
+export browser test, Lighthouse, and prints the manifest and status summary.
 
 ## Local release check
 
@@ -135,7 +169,8 @@ Set the following on the publishing host.
 
 - `WIKIPULSE_CONTACT` in the repository's `.env` for Wikimedia requests.
 - `WIKIPULSE_PAGES_PROJECT` in the scheduled job environment.
-- `WIKIPULSE_SITE_URL` to the public HTTPS origin for sitemap generation.
+- `WIKIPULSE_SITE_URL` to the public HTTPS origin for the sitemap, canonical URLs, social
+  cards, and feed links.
 - A preinstalled Wrangler CLI authenticated to the Pages project. Use a project deployment
   credential stored in the host's secret store.
 

@@ -14,17 +14,30 @@ test('production data rejects a missing or corrupted export and accepts verified
   mkdirSync(scripts, { recursive: true })
   const script = join(scripts, 'sync-data.mjs')
   copyFileSync(fileURLToPath(new URL('./sync-data.mjs', import.meta.url)), script)
-  const run = () =>
+  const run = (extra = {}) =>
     spawnSync(process.execPath, [script], {
       env: {
         ...process.env,
         WIKIPULSE_REQUIRE_EXPORT: '1',
+        WIKIPULSE_USE_FIXTURES: '',
         WIKIPULSE_DATA_DIR: join(root, 'data'),
+        ...extra,
       },
       encoding: 'utf8',
     })
   assert.notEqual(run().status, 0)
-  const date = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
+  const defaultRun = spawnSync(process.execPath, [script], {
+    env: {
+      ...process.env,
+      WIKIPULSE_REQUIRE_EXPORT: '',
+      WIKIPULSE_USE_FIXTURES: '',
+      WIKIPULSE_DATA_DIR: join(root, 'data'),
+    },
+    encoding: 'utf8',
+  })
+  assert.notEqual(defaultRun.status, 0)
+  assert.match(defaultRun.stderr, /No data\/export found/)
+  const date = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10)
   const source = join(root, 'data/export')
   mkdirSync(join(source, 'days'), { recursive: true })
   const records = Object.entries({
@@ -53,6 +66,9 @@ test('production data rejects a missing or corrupted export and accepts verified
   writeFileSync(join(source, 'local-only.txt'), 'unlisted')
   const valid = run()
   assert.equal(valid.status, 0, valid.stderr)
+  const tooOld = run({ WIKIPULSE_MAX_STALENESS_DAYS: '0' })
+  assert.notEqual(tooOld.status, 0)
+  assert.match(tooOld.stderr, /within 0 days/)
   const target = join(root, 'web/public/data')
   assert.ok(existsSync(join(target, `days/${date}.json`)))
   assert.ok(!existsSync(join(target, 'local-only.txt')))

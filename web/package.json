@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "npm run data && vite",
-    "build": "npm run data && npm run seo && npm run generate:types && tsc -b && vite build",
+    "build": "npm run data && npm run seo && npm run feed && npm run generate:types && tsc -b && vite build && npm run routes",
     "lint": "eslint .",
     "preview": "vite preview",
     "format": "prettier --write .",
@@ -16,6 +16,8 @@
     "data": "node scripts/sync-data.mjs && node scripts/generate-bootstrap.mjs",
     "check:svg": "node scripts/check-svg.mjs",
     "seo": "node scripts/generate-seo.mjs",
+    "feed": "node scripts/generate-feed.mjs",
+    "routes": "node scripts/generate-routes.mjs",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "test:e2e:chromium": "playwright test --project=chromium",
