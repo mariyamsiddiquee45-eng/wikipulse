@@ -67,7 +67,7 @@ def fetch_candidate_history(
     lookback_days: int | None = None,
     force: bool = False,
 ) -> HistorySummary:
-    """Fetch history for candidates that lack a baseline, one article at a time."""
+    """Fetch missing target-day observations and lookback for candidate articles."""
     unique: dict[str, date] = {}
     for candidate in candidates:
         unique[candidate.article] = max(unique.get(candidate.article, candidate.day), candidate.day)
@@ -75,9 +75,14 @@ def fetch_candidate_history(
     lookback = lookback_days or settings.candidate_history_days
 
     for index, (article, day) in enumerate(sorted(unique.items()), start=1):
-        if not force and has_baseline(connection, article, day):
-            continue
         start = day - timedelta(days=lookback)
+        if not force and has_baseline(connection, article, day):
+            current = connection.execute(
+                "SELECT 1 FROM article_daily WHERE article = ? AND day = ?", [article, day]
+            ).fetchone()
+            if current is not None:
+                continue
+            start = day - timedelta(days=7)
         try:
             response = client.fetch_article_daily(article, start, day)
             quality.validate_article_daily(response.items)

@@ -30,7 +30,7 @@ ASCII with hyphens; collisions receive a short hash suffix.
 
 ### Day file
 
-Each event has a stable `id` formatted `YYYYMMDD-` plus 12 hex characters, a human label,
+A day with completed processing and zero spikes has an empty event list. Each event has a stable `id` formatted `YYYYMMDD-` plus 12 hex characters, a human label,
 score, spike type, member articles and a short attributed extract. Members carry views,
 baseline, z-score, class probability and spike type. Day files must stay under 150 KB
 gzipped; the export fails otherwise.
@@ -50,7 +50,8 @@ the query.
 ### Methods
 
 Detector thresholds, label counts and classes, the latest classifier metadata and metrics
-when one exists, and the limitation list shown on the site.
+when one exists, and the limitation list shown on the site. Optional forecast metrics
+report the holdout period, sample size, assumed delay, error, and interval coverage.
 
 ## Determinism
 
@@ -68,5 +69,4 @@ manifest hash list still changes.
 
 - Hashed assets: one year, immutable.
 - JSON data: five minutes.
-- `theme.js`: five minutes.
 - The manifest is the cache-busting source of truth for the frontend.

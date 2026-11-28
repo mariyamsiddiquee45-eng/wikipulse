@@ -13,7 +13,7 @@ if (existsSync(manifestPath)) {
     const dayPath = resolve(dataDir, 'days', `${manifest.last_day}.json`)
     if (existsSync(dayPath)) latestDay = JSON.parse(readFileSync(dayPath, 'utf8'))
   }
-  payload = JSON.stringify({ manifest, latestDay })
+  payload = JSON.stringify({ manifest: { ...manifest, files: [] }, latestDay })
 }
 mkdirSync(dataDir, { recursive: true })
 writeFileSync(output, `window.__WIKIPULSE_BOOTSTRAP__ = ${payload};\n`, 'utf8')

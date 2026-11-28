@@ -14,10 +14,6 @@ export function PrivacyPage() {
         <li>No cookies.</li>
         <li>No analytics or tracking scripts.</li>
         <li>No accounts and no stored user input.</li>
-        <li>
-          The theme preference is stored in your browser's local storage only, on your device.
-          Clearing site data removes it.
-        </li>
         <li>No third-party requests are made by the site.</li>
       </ul>
       <p>

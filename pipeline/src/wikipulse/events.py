@@ -1,20 +1,17 @@
-"""Event assembly: HDBSCAN over article embeddings, singletons kept as events."""
+"""Group spikes with strongly overlapping article titles on the same UTC day."""
 
 import hashlib
 import json
 import logging
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any
 
 import duckdb
-import numpy as np
-from sklearn.cluster import HDBSCAN
 
 from wikipulse import db
-from wikipulse.config import Settings
-from wikipulse.embeddings import Embedder, embed_articles
 
 logger = logging.getLogger(__name__)
 
@@ -64,52 +61,23 @@ def _titles(connection: duckdb.DuckDBPyConnection, articles: Sequence[str]) -> d
     return {str(row[0]): str(row[1]) for row in rows}
 
 
-def _greedy_labels(matrix: np.ndarray) -> np.ndarray:
-    """Cluster very small days by cosine similarity; HDBSCAN is unstable on ties."""
-    labels = np.full(matrix.shape[0], -1, dtype=int)
-    next_label = 0
-    for index in range(matrix.shape[0]):
-        if labels[index] != -1:
-            continue
-        labels[index] = next_label
-        for other in range(index + 1, matrix.shape[0]):
-            if labels[other] == -1 and float(matrix[index] @ matrix[other]) >= 0.92:
-                labels[other] = next_label
-        next_label += 1
-    return labels
+_TITLE_WORDS = re.compile(r"[^\W\d_]+")
+_YEAR = re.compile(r"(?:18|19|20)\d{2}")
+_STOPWORDS = frozenset(("and", "for", "from", "the", "with", "list"))
 
 
-def _cluster_labels(matrix: np.ndarray) -> np.ndarray:
-    if matrix.shape[0] < 6:
-        return _greedy_labels(matrix)
-    labels = np.asarray(
-        HDBSCAN(min_cluster_size=2, min_samples=1, metric="euclidean").fit_predict(matrix),
-        dtype=int,
-    )
-    clusters = sorted({int(label) for label in labels if int(label) != -1})
-    for index, label in enumerate(labels.tolist()):
-        if int(label) != -1:
-            continue
-        best_cluster = None
-        best_similarity = 0.0
-        for cluster in clusters:
-            centroid = matrix[labels == cluster].mean(axis=0)
-            similarity = float(matrix[index] @ centroid)
-            if similarity > best_similarity:
-                best_similarity = similarity
-                best_cluster = cluster
-        if best_cluster is not None and best_similarity >= 0.93:
-            labels[index] = best_cluster
-    return labels
+def _related(title_a: str, title_b: str) -> bool:
+    years_a, years_b = set(_YEAR.findall(title_a)), set(_YEAR.findall(title_b))
+    if years_a and years_b and years_a.isdisjoint(years_b):
+        return False
+    a = {word for word in _TITLE_WORDS.findall(title_a.casefold()) if len(word) > 2} - _STOPWORDS
+    b = {word for word in _TITLE_WORDS.findall(title_b.casefold()) if len(word) > 2} - _STOPWORDS
+    shared = len(a & b)
+    return shared >= 2 and shared * 2 >= len(a | b)
 
 
-def build_events(
-    connection: duckdb.DuckDBPyConnection,
-    settings: Settings,
-    day: date,
-    embedder: Embedder,
-) -> list[Event]:
-    """Cluster one day's spikes; noise points and isolated articles become singletons."""
+def build_events(connection: duckdb.DuckDBPyConnection, day: date) -> list[Event]:
+    """Group one day's co-spikes using title overlap, retaining unmatched articles."""
     rows = _spike_rows(connection, day)
     if not rows:
         return []
@@ -129,18 +97,14 @@ def build_events(
         )
         for row in rows
     ]
-    vectors = embed_articles(connection, settings, embedder, articles)
-    matrix = np.vstack([vectors[article] for article in articles])
-    labels = _cluster_labels(matrix)
-
     groups: list[list[EventMember]] = []
-    clustered: dict[int, list[EventMember]] = {}
-    for index, label in enumerate(labels.tolist()):
-        if int(label) == -1:
-            groups.append([members_raw[index]])
+    for member in sorted(members_raw, key=lambda item: (-item.score, item.article)):
+        for group in groups:
+            if all(_related(member.title, other.title) for other in group):
+                group.append(member)
+                break
         else:
-            clustered.setdefault(int(label), []).append(members_raw[index])
-    groups.extend(clustered.values())
+            groups.append([member])
 
     events: list[Event] = []
     for group in groups:
@@ -202,27 +166,30 @@ def store_events(connection: duckdb.DuckDBPyConnection, events: Sequence[Event])
 
 def cluster_day(
     connection: duckdb.DuckDBPyConnection,
-    settings: Settings,
     day: date,
-    embedder: Embedder,
 ) -> list[Event]:
     """Build and persist the events for one day."""
-    events = build_events(connection, settings, day, embedder)
-    store_events(connection, events)
+    events = build_events(connection, day)
+    with connection.cursor() as transaction:
+        transaction.execute("BEGIN")
+        if not events:
+            transaction.execute("DELETE FROM events WHERE day = ?", [day])
+        store_events(transaction, events)
+        if db.day_flags(transaction, day)[0]:
+            transaction.execute("INSERT OR IGNORE INTO processed_days VALUES (?)", [day])
+        transaction.execute("COMMIT")
     return events
 
 
 def cluster_range(
     connection: duckdb.DuckDBPyConnection,
-    settings: Settings,
     start: date,
     end: date,
-    embedder: Embedder,
 ) -> list[Event]:
     """Build and persist events for every day in the range."""
     events: list[Event] = []
     current = start
     while current <= end:
-        events.extend(cluster_day(connection, settings, current, embedder))
+        events.extend(cluster_day(connection, current))
         current += timedelta(days=1)
     return events

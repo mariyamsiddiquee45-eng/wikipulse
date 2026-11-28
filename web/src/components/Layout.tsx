@@ -3,17 +3,18 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useManifest } from '../data/hooks'
 import { formatDate, isStale, searchPath } from '../lib/format'
 import { LogoMark, SearchIcon } from './icons'
-import { ThemeToggle } from './ThemeToggle'
 
 function StaleBanner() {
   const manifest = useManifest()
   if (manifest.status !== 'ready') return null
-  if (!isStale(manifest.data.data_through)) return null
+  const through = manifest.data.data_through
+  if (!isStale(through)) return null
   return (
     <div className="container">
       <p className="notice" role="status">
-        Data is current through {formatDate(manifest.data.data_through ?? '')}. The newest complete
-        day is more than 48 hours old.
+        {through
+          ? `Data is current through ${formatDate(through)} UTC. A newer complete day is pending.`
+          : 'No complete Wikimedia pageview day is available yet.'}
       </p>
     </div>
   )
@@ -59,11 +60,10 @@ export function Layout() {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
-            <button className="theme-toggle" type="submit" aria-label="Search">
+            <button className="search-submit" type="submit" aria-label="Search">
               <SearchIcon />
             </button>
           </form>
-          <ThemeToggle />
         </div>
       </header>
       <StaleBanner />

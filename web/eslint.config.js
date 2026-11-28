@@ -29,10 +29,4 @@ export default tseslint.config(
       globals: globals.node,
     },
   },
-  {
-    files: ['public/theme.js'],
-    languageOptions: {
-      globals: globals.browser,
-    },
-  },
 )

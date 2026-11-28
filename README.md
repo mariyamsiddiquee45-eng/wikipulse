@@ -1,20 +1,18 @@
 # WikiPulse
 
-What people suddenly became curious about on English Wikipedia, once a day, grouped into
-real-world events.
+Daily English Wikipedia pageview spikes, grouped by related articles.
 
-WikiPulse is a static site. A Python pipeline turns Wikimedia pageview data into JSON
-files; a React app reads them from a CDN. There is no runtime server, no account, no
-cookie, and no analytics.
+A Python pipeline collects Wikimedia pageviews and publishes a daily archive to a CDN.
+The public dashboard provides ranked spikes, daily history, and an explanation of the
+measurements. It requires no account and uses no cookies or analytics.
 
 Not affiliated with Wikipedia or the Wikimedia Foundation.
 
 ## Status
 
-The pipeline and site are built through Phase 11. The repository ships with a 28-day local
-export; generated data is never committed. A 331-label pilot trained a classifier, but it
-does not beat the rule baseline and is not applied. The Methods page states this. More
-non-event labels are needed.
+The repository includes a local fixture for development. A production release requires
+a fresh export from Wikimedia. The event classifier remains experimental. The forecast
+benchmark reports comparisons against simple baselines from a date-held-out test period.
 
 ## Layout
 
@@ -50,7 +48,8 @@ uv run --project pipeline wikipulse export
 npm run dev --prefix web
 ```
 
-If no export exists, the web build and tests use committed test fixtures.
+Local builds use test fixtures when an export is unavailable. The production publication
+command requires a fresh, validated Wikimedia export.
 
 ## Checks
 
@@ -85,8 +84,7 @@ See `docs/data-sources.md` for the verified endpoints and response shapes, and
 Direct upload to Cloudflare Pages. See `docs/runbook.md`.
 
 ```sh
-npm run build --prefix web
-npx wrangler pages deploy web/dist --project-name wikipulse
+WIKIPULSE_PAGES_PROJECT=wikipulse scripts/publish-daily.sh
 ```
 
 ## Containers
@@ -97,7 +95,7 @@ docker compose run --rm pipeline run-daily
 docker compose up preview
 ```
 
-The pipeline image uses CPU-only PyTorch, a pinned base image and a non-root user.
+The pipeline image uses a pinned base image and a non-root user.
 
 ## License
 

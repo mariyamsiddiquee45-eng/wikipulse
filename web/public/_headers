@@ -10,6 +10,3 @@
 
 /data/*
   Cache-Control: public, max-age=300
-
-/theme.js
-  Cache-Control: public, max-age=300

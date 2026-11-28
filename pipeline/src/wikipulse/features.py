@@ -230,13 +230,19 @@ def compute_features(
         for day, value in zip(days, views, strict=True)
         if candidate.day - timedelta(days=7) <= day < candidate.day
     ]
-    week_ratio = views[-1] / statistics.median(week_values) if week_values else None
+    week_median = statistics.median(week_values) if week_values else 0
+    week_ratio = views[-1] / week_median if week_median > 0 else None
     edit_row = connection.execute(
         "SELECT 1 FROM edits WHERE day = ? AND article = ?",
         [candidate.day, candidate.article],
     ).fetchone()
     edit_surge = edit_row is not None
-    stl_value = _stl_residual(views)
+    recent_days = days[-365:]
+    stl_value = (
+        _stl_residual(views[-365:])
+        if len(recent_days) == 365 and (recent_days[-1] - recent_days[0]).days == 364
+        else None
+    )
     spike_type = classify_shape(
         rise_days=rise,
         half_life_days=half_life,

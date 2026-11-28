@@ -1,15 +1,77 @@
-import { cpSync, existsSync, rmSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { createHash } from 'node:crypto'
+import { cpSync, existsSync, readFileSync, rmSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 
-const exportSource = resolve(import.meta.dirname, '../../data/export')
+const repo = resolve(import.meta.dirname, '../..')
+const exportSource = resolve(process.env.WIKIPULSE_DATA_DIR || join(repo, 'data'), 'export')
 const fixtureSource = resolve(import.meta.dirname, '../test-fixtures')
 const target = resolve(import.meta.dirname, '../public/data')
+const requireExport = process.env.WIKIPULSE_REQUIRE_EXPORT === '1'
+const useFixtures = process.env.WIKIPULSE_USE_FIXTURES === '1'
 
-const source = existsSync(exportSource) ? exportSource : fixtureSource
-rmSync(target, { recursive: true, force: true })
-cpSync(source, target, { recursive: true })
-if (source === fixtureSource) {
-  console.warn('No data/export found; using committed test fixtures.')
+if (requireExport && useFixtures) throw new Error('Choose either a real export or test fixtures.')
+
+if (requireExport) {
+  const manifest = JSON.parse(readFileSync(join(exportSource, 'manifest.json'), 'utf8'))
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
+  if (
+    manifest.schema_version !== 1 ||
+    manifest.data_through !== yesterday ||
+    manifest.last_day !== yesterday ||
+    !manifest.days.includes(yesterday)
+  ) {
+    throw new Error(`Production requires a complete WikiPulse export for ${yesterday} UTC.`)
+  }
+  const files = new Set()
+  for (const record of manifest.files) {
+    if (
+      !/^(?:status|methods|days\/\d{4}-\d{2}-\d{2}|articles\/[a-z0-9-]{1,2}\/[a-z0-9-]+|search\/[a-z0-9-]{1,2})\.json$/.test(
+        record.path,
+      ) ||
+      files.has(record.path)
+    ) {
+      throw new Error(`Invalid export path ${record.path}`)
+    }
+    files.add(record.path)
+    const data = readFileSync(join(exportSource, record.path))
+    const checksum = createHash('sha256').update(data).digest('hex')
+    if (data.length !== record.bytes || checksum !== record.sha256) {
+      throw new Error(`Export integrity check failed for ${record.path}`)
+    }
+  }
+  const required = [
+    'status.json',
+    'methods.json',
+    ...manifest.days.map((day) => `days/${day}.json`),
+  ]
+  if (!required.every((path) => files.has(path))) {
+    throw new Error('Production export is missing files required by its manifest.')
+  }
+  const status = JSON.parse(readFileSync(join(exportSource, 'status.json'), 'utf8'))
+  if (
+    status.ok !== true ||
+    status.data_through !== yesterday ||
+    !Number.isFinite(Date.parse(status.last_run))
+  ) {
+    throw new Error('Production requires a successful pipeline run.')
+  }
+  rmSync(target, { recursive: true, force: true })
+  for (const path of ['manifest.json', ...files]) {
+    cpSync(join(exportSource, path), join(target, path))
+  }
+  console.log(`Validated and copied ${files.size} export files for ${yesterday} UTC.`)
 } else {
-  console.log(`Copied export data to ${target}`)
+  const source =
+    !useFixtures && existsSync(join(exportSource, 'manifest.json')) ? exportSource : fixtureSource
+  rmSync(target, { recursive: true, force: true })
+  cpSync(source, target, { recursive: true })
+  if (source === fixtureSource) {
+    console.warn(
+      useFixtures
+        ? 'Using committed test fixtures.'
+        : 'No data/export found; using committed test fixtures.',
+    )
+  } else {
+    console.log(`Copied export data to ${target}`)
+  }
 }

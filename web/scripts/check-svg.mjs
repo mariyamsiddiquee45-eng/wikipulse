@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const root = resolve(import.meta.dirname, '../src/assets/svg')
@@ -24,7 +24,7 @@ function walk(directory) {
   }
 }
 
-walk(root)
+if (existsSync(root)) walk(root)
 if (failures.length) {
   console.error(failures.join('\n'))
   process.exit(1)

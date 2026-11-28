@@ -60,3 +60,17 @@ def test_history_fetch_stores_rows_and_then_skips(tmp_path: Path) -> None:
     assert second.articles_fetched == 0
     assert len(client.calls) == 1
     assert has_baseline(connection, "Alpha", day)
+
+
+def test_missing_target_day_is_fetched_even_when_baseline_exists(tmp_path: Path) -> None:
+    settings = Settings(data_dir=tmp_path / "data")
+    connection = duckdb.connect(":memory:")
+    db.init_schema(connection)
+    day = date(2024, 1, 31)
+    client = StubHistory()
+    for target in (day, day + timedelta(days=1)):
+        candidate = Candidate(
+            day=target, article="Alpha", views=1000, rank=1, reasons=("new_entrant",)
+        )
+        fetch_candidate_history(settings, client, connection, [candidate])
+    assert [end for _, _, end in client.calls] == [day, day + timedelta(days=1)]

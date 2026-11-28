@@ -16,7 +16,6 @@ dependencies = [
   "pyarrow>=18.0",
   "requests>=2.32",
   "scikit-learn>=1.5",
-  "sentence-transformers>=3.3",
   "statsmodels>=0.14",
   "typer>=0.15",
 ]
@@ -71,7 +70,6 @@ module = [
     "joblib.*",
     "sklearn.*",
     "lightgbm.*",
-    "sentence_transformers.*",
-    "jsonschema.*",
+      "jsonschema.*",
 ]
 ignore_missing_imports = true

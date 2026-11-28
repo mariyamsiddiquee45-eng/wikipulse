@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router-dom'
 import { EmptyState, ErrorState, LoadingBlock } from '../components/States'
 import { typeClass } from '../components/typeClass'
-import { useDay } from '../data/hooks'
+import { useDay, useManifest } from '../data/hooks'
 import { articlePath, dayPath, formatDate, formatNumber } from '../lib/format'
 import { usePageMeta } from '../lib/usePageMeta'
 
@@ -12,6 +12,7 @@ export function EventPage() {
   const match = ID_PATTERN.exec(id)
   const day = match ? `${match[1]}-${match[2]}-${match[3]}` : 'invalid'
   const resource = useDay(day)
+  const manifest = useManifest()
   const event =
     resource.status === 'ready' ? resource.data.events.find((item) => item.id === id) : undefined
   usePageMeta({
@@ -56,6 +57,9 @@ export function EventPage() {
     )
   }
 
+  const exported = new Set(
+    manifest.status === 'ready' ? manifest.data.files.map((file) => file.path) : [],
+  )
   return (
     <article className="stack">
       <header>
@@ -72,6 +76,73 @@ export function EventPage() {
         </div>
       </header>
 
+      <section className="card" aria-labelledby="members-heading">
+        <h2 id="members-heading">What rose on {formatDate(day)}?</h2>
+        <p className="muted">
+          The counts below show how unusual the traffic was. A shared spike can suggest a
+          connection. The trigger remains unconfirmed unless there is dated evidence.
+        </p>
+        <ul className="member-list">
+          {event.members.map((member) => {
+            const baseline = member.baseline === null ? null : Math.round(member.baseline)
+            const local = exported.has(`articles/${member.slug.slice(0, 2)}/${member.slug}.json`)
+            const source = `https://en.wikipedia.org/wiki/${encodeURIComponent(member.article)}`
+            return (
+              <li className="member" key={member.article}>
+                <div>
+                  <div className="member-title">
+                    {local ? (
+                      <Link to={articlePath(member.slug)}>{member.title}</Link>
+                    ) : (
+                      <a href={source}>{member.title}</a>
+                    )}
+                  </div>
+                  <div className="member-stats">
+                    <span>{formatNumber(member.views)} views</span>
+                    <span>
+                      {baseline === null
+                        ? 'Baseline unavailable'
+                        : `${formatNumber(baseline)} expected`}
+                    </span>
+                    {baseline === null ? null : (
+                      <strong>{formatNumber(member.views - baseline)} excess views</strong>
+                    )}
+                    <span>
+                      z-score {member.z_score === null ? 'unknown' : member.z_score.toFixed(1)}
+                    </span>
+                    <span className={`badge ${typeClass(member.type)}`}>{member.type}</span>
+                    {member.class_probability === null ? null : (
+                      <span>event likelihood {Math.round(member.class_probability * 100)}%</span>
+                    )}
+                  </div>
+                </div>
+                {local ? (
+                  <Link className="button" to={articlePath(member.slug)}>
+                    View history
+                  </Link>
+                ) : (
+                  <a className="button" href={source}>
+                    Read Wikipedia
+                  </a>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+      {day === '2024-07-27' &&
+      event.members.some((member) => member.article === '2024_Summer_Olympics') ? (
+        <section className="card">
+          <h2>Documented context</h2>
+          <p>
+            The Paris Olympics opening ceremony took place on 26 July 2024, a day before the spike.
+            The timing provides context for the rise in views.
+          </p>
+          <a href="https://www.olympics.com/ioc/news/paris-2024-olympic-games-opening-ceremony-flame-cauldron">
+            Read the International Olympic Committee’s account
+          </a>
+        </section>
+      ) : null}
       {event.extract.text ? (
         <section className="card">
           <blockquote className="extract">{event.extract.text}</blockquote>
@@ -85,39 +156,6 @@ export function EventPage() {
         </section>
       ) : null}
 
-      <section className="card" aria-labelledby="members-heading">
-        <h2 id="members-heading">Articles in this event</h2>
-        <ul className="member-list">
-          {event.members.map((member) => (
-            <li className="member" key={member.slug}>
-              <div>
-                <div className="member-title">
-                  <Link to={articlePath(member.slug)}>{member.title}</Link>
-                </div>
-                <div className="member-stats">
-                  <span>{formatNumber(member.views)} views</span>
-                  <span>
-                    baseline{' '}
-                    {member.baseline === null
-                      ? 'unknown'
-                      : formatNumber(Math.round(member.baseline))}
-                  </span>
-                  <span>
-                    z-score {member.z_score === null ? 'unknown' : member.z_score.toFixed(1)}
-                  </span>
-                  <span className={`badge ${typeClass(member.type)}`}>{member.type}</span>
-                  {member.class_probability === null ? null : (
-                    <span>event likelihood {Math.round(member.class_probability * 100)}%</span>
-                  )}
-                </div>
-              </div>
-              <Link className="button" to={articlePath(member.slug)}>
-                View history
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
       <p className="small muted">
         <Link to="/">Latest day</Link> · <Link to="/methods">How events are built</Link>
       </p>

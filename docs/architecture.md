@@ -33,9 +33,11 @@ pipeline ingest -> cache + DuckDB -> candidates -> history
   spike shape and rank features. Missing days are excluded, never imputed.
 - `classifier.py` trains and evaluates logistic regression and LightGBM with expanding
   time windows. Without enough human labels, export uses the rule-based score.
-- `embeddings.py` caches one all-MiniLM-L6-v2 vector per article (title plus summary).
-- `events.py` clusters a day's spikes with HDBSCAN, keeps singletons as single-article
-  events, and names each event after its highest-scoring member.
+- `summaries.py` fetches the plain-text Wikipedia extracts shown alongside measurements.
+- `events.py` groups same-day spikes by title overlap, keeps singletons, and names each
+  group after its highest-scoring member.
+- `forecast.py` evaluates next-day views with disjoint train, validation, calibration, and
+  holdout periods. Forecast evaluation does not drive the published spike detector.
 - `export.py` builds a staging directory, validates every document against `schemas/`,
   enforces the day-file gzip budget, hashes every file, and only then replaces the
   published export.
@@ -51,11 +53,12 @@ DuckDB holds the working set; Parquet snapshots are written beside it.
 | `edits` | day, article | daily top-100 edited pages |
 | `article_meta` | article | title, description, extract, URL |
 | `days` | day | completeness and failure note |
+| `processed_days` | day | days that completed spike grouping, including no-event days |
 | `spikes` | spike_id | detected features and scores |
 | `events` | event_id | clustered events and members |
 | `runs` | run_id | start, finish, counts, failures |
 
-Raw responses live under `data/cache/`; DuckDB, Parquet, embeddings, models, reports and
+Raw responses live under `data/cache/`. DuckDB, Parquet, models, reports and
 exports all stay under `data/`. Nothing under `data/` is committed.
 
 ## Frontend
@@ -67,10 +70,10 @@ fetches its JSON on demand.
 
 Data files live under `/data/` on the same origin. The manifest drives cache busting and
 the archive scrubber. Search is sharded by the first two characters of the slug and indexed
-with MiniSearch in the browser.
+by title and description in the browser.
 
-The theme is a token set in `web/src/styles/tokens.css`. `public/theme.js` applies a stored
-choice before React starts, so there is no flash. No inline scripts or styles are used.
+The dashboard uses a single light theme with design tokens in `web/src/styles/tokens.css`.
+Article charts plot observations against a recent weekday baseline on a UTC date axis.
 
 ## Hosting and security
 
@@ -83,7 +86,7 @@ choice before React starts, so there is no flash. No inline scripts or styles ar
 ## Budget
 
 - Target host: about 8 GB RAM, dual-core i3, no GPU.
-- Peak pipeline RAM stays below 4 GB; PyTorch is CPU-only in the container.
+- The pipeline targets a CPU-only host with a 4 GB peak memory budget.
 - Incremental daily compute target: under 15 minutes excluding rate-limit waits.
 - Initial JavaScript is about 154 KB transfer on the home page.
 - Lighthouse on the desktop profile: performance 1.0, accessibility 1.0, LCP about 250 ms,

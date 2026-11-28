@@ -38,6 +38,6 @@ describe('RankedList', () => {
     )
     expect(screen.getByText('Flash')).toBeInTheDocument()
     expect(screen.getByText('1 article')).toBeInTheDocument()
-    expect(screen.getByText(/120,000 views/)).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: '120,000' })).toBeInTheDocument()
   })
 })

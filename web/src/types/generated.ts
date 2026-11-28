@@ -26,6 +26,14 @@ export interface WikiPulseArticle {
 export interface WikiPulseDay {
   schema_version: 1;
   day: string;
+  /**
+   * @maxItems 20
+   */
+  traffic?: {
+    slug: string;
+    title: string;
+    views: number;
+  }[];
   events: {
     id: string;
     label: string;
@@ -102,6 +110,19 @@ export interface WikiPulseMethods {
     generated_at: string;
     baselines?: {};
   } | null;
+  forecast?: {
+    selected: string;
+    baseline: string;
+    holdout_start: string;
+    holdout_end: string;
+    rows: number;
+    expected_rows: number;
+    lag_days: number;
+    selected_mae: number;
+    baseline_mae: number;
+    coverage: number;
+    mean_interval_width: number;
+  };
   limitations: string[];
 }
 

@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom'
-import { BubblePack } from '../components/BubblePack'
+import { DailyTraffic } from '../components/DailyTraffic'
 import { DateScrubber } from '../components/DateScrubber'
-import { HeroArt } from '../components/HeroArt'
 import { RankedList } from '../components/RankedList'
 import { EmptyState, ErrorState, LoadingBlock } from '../components/States'
 import { useDay, useManifest } from '../data/hooks'
@@ -35,57 +34,38 @@ function LatestDay({ manifest }: { manifest: Manifest }) {
 
 function DayContent({ day, manifest }: { day: Day; manifest: Manifest }) {
   return (
-    <>
-      <section className="hero">
-        <div className="hero-copy">
-          <p className="small muted">
-            Data through {formatDate(manifest.data_through ?? day.day)} · English Wikipedia
+    <div className="stack">
+      <header className="daily-heading">
+        <div>
+          <p className="daily-source">English Wikipedia · Daily pageviews · UTC</p>
+          <h1>Wikipedia pageview spikes</h1>
+          <p className="muted">
+            Articles people looked up more than usual, grouped by spikes that occurred together.
           </p>
-          <h1>The day's biggest pageview jumps on Wikipedia.</h1>
-          <p>
-            Daily pageviews on English Wikipedia, grouped into the events behind them. Each event
-            collects the articles that rose together.
-          </p>
-          <div className="hero-actions">
-            <a className="button primary" href="#events">
-              See the events
-            </a>
-            <Link className="button" to="/methods">
-              How this works
-            </Link>
-          </div>
         </div>
-        <HeroArt />
-      </section>
-
-      <div className="home-grid" id="events">
-        <section className="card" aria-labelledby="events-heading">
-          <h2 id="events-heading">Events on {formatDate(day.day)}</h2>
-          <p className="muted small">
-            {day.events.length} {day.events.length === 1 ? 'event' : 'events'}, ranked by spike
-            score.
-          </p>
-          {day.events.length ? (
-            <RankedList events={day.events} limit={15} />
-          ) : (
-            <EmptyState title="No spike events on this day">
-              <p>No candidate crossed the detection threshold.</p>
-            </EmptyState>
-          )}
-        </section>
-
-        <aside className="card bubble-panel" aria-labelledby="bubbles-heading">
-          <h2 id="bubbles-heading">Events by score</h2>
-          <p className="muted small">Circle size is spike score. Color is spike type.</p>
-          {day.events.length ? (
-            <BubblePack events={day.events} />
-          ) : (
-            <p className="muted">Nothing to draw for this day.</p>
-          )}
+        <div className="archive-panel">
           <DateScrubber days={manifest.days} current={day.day} />
-        </aside>
-      </div>
-    </>
+        </div>
+      </header>
+      <section className="card" aria-labelledby="events-heading">
+        <h2 id="events-heading">Events on {formatDate(day.day)}</h2>
+        <p className="muted small">
+          Excess views are the observed count above the expected count across an event’s articles.{' '}
+          <Link to="/methods">How the baseline is calculated</Link>
+        </p>
+        {day.events.length ? (
+          <RankedList events={day.events} />
+        ) : (
+          <EmptyState title="No spike events on this day">
+            <p>
+              No tracked spike crossed the threshold. Observed traffic is shown below when
+              available.
+            </p>
+          </EmptyState>
+        )}
+      </section>
+      <DailyTraffic day={day} />
+    </div>
   )
 }
 

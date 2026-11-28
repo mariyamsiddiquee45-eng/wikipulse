@@ -1,6 +1,13 @@
 # Changelog
 
 All notable changes to WikiPulse. Generated from conventional commits with git-cliff.
+## [Unreleased]
+
+- Add a guarded daily publication command for real Wikimedia exports.
+- Add a light-only archive dashboard with sortable rankings and date-aware traffic charts.
+- Replace pretrained grouping with deterministic same-day title matching.
+- Add a date-held-out pageview forecasting benchmark and publish its evaluation summary.
+
 ## [v0.11.0] - 2026-11-26
 
 ### Build

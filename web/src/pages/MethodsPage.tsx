@@ -1,9 +1,18 @@
 import { ErrorState, LoadingBlock } from '../components/States'
 import { useMethods } from '../data/hooks'
-import { formatDate } from '../lib/format'
+import { formatDate, formatNumber } from '../lib/format'
 import { usePageMeta } from '../lib/usePageMeta'
 
 type Baseline = { precision: number; recall: number; f1: number }
+
+const forecastLabels: Record<string, string> = {
+  latest_count: 'Latest available count',
+  same_weekday: 'Previous week',
+  weekday_median: 'Recent weekday median',
+  ridge_lags: 'Ridge regression with lagged counts',
+  ridge_full: 'Ridge regression with all features',
+  gradient_boosting: 'Gradient-boosted trees',
+}
 
 function baselineRows(value: unknown): [string, Baseline][] {
   if (!value || typeof value !== 'object') return []
@@ -126,6 +135,41 @@ export function MethodsPage() {
               labels. {300 - data.labels > 0 ? `${300 - data.labels} more are needed.` : ''}
             </p>
           </div>
+        )}
+      </section>
+
+      <section>
+        <h2>Pageview forecasting</h2>
+        <p>
+          This experiment forecasts daily article views from earlier observations. It uses
+          chronological training, selection, calibration, and test periods.
+        </p>
+        {data.forecast ? (
+          <>
+            <p>
+              The held-out period ran from {formatDate(data.forecast.holdout_start)} to{' '}
+              {formatDate(data.forecast.holdout_end)} UTC. The comparison used{' '}
+              {formatNumber(data.forecast.rows)} of {formatNumber(data.forecast.expected_rows)}{' '}
+              article-days and assumed an availability lag of {data.forecast.lag_days} days.
+            </p>
+            <dl>
+              <dt>Selected on validation</dt>
+              <dd>{forecastLabels[data.forecast.selected] ?? data.forecast.selected}</dd>
+              <dt>Mean absolute error</dt>
+              <dd>{formatNumber(Math.round(data.forecast.selected_mae))} views</dd>
+              <dt>
+                Baseline error ({forecastLabels[data.forecast.baseline] ?? data.forecast.baseline})
+              </dt>
+              <dd>{formatNumber(Math.round(data.forecast.baseline_mae))} views</dd>
+              <dt>Coverage of the nominal 80% interval</dt>
+              <dd>
+                {Math.round(data.forecast.coverage * 100)}% of held-out counts, with an average
+                width of {formatNumber(Math.round(data.forecast.mean_interval_width))} views
+              </dd>
+            </dl>
+          </>
+        ) : (
+          <p>Evaluation results will appear when a forecast benchmark is included in the export.</p>
         )}
       </section>
 

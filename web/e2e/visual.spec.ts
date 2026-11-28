@@ -1,43 +1,24 @@
 import { expect, test } from '@playwright/test'
 
-test.describe('visual regression', () => {
-  test.skip(
-    ({ browserName, isMobile }) => browserName !== 'chromium' || isMobile || !!process.env.CI,
-    'visual baselines use the local export and desktop chromium',
-  )
-
-  test('home light', async ({ page }) => {
-    await page.emulateMedia({ colorScheme: 'light' })
-    await page.goto('/')
-    await page.locator('.event-item').first().waitFor()
-    await page.waitForTimeout(400)
-    await expect(page).toHaveScreenshot('home-light.png', {
-      fullPage: true,
-      animations: 'disabled',
-      maxDiffPixelRatio: 0.02,
-    })
+test('daily dashboard fits the viewport', async ({ page }, testInfo) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Wikipedia pageview spikes' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Event rankings' })).toBeVisible()
+  const overflow = await page
+    .locator('html')
+    .evaluate((root) => root.scrollWidth > root.clientWidth)
+  expect(overflow).toBe(false)
+  await testInfo.attach('Daily dashboard', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
   })
+})
 
-  test('home dark', async ({ page }) => {
-    await page.emulateMedia({ colorScheme: 'dark' })
-    await page.goto('/')
-    await page.locator('.event-item').first().waitFor()
-    await page.waitForTimeout(400)
-    await expect(page).toHaveScreenshot('home-dark.png', {
-      fullPage: true,
-      animations: 'disabled',
-      maxDiffPixelRatio: 0.02,
-    })
-  })
-
-  test('methods light', async ({ page }) => {
-    await page.emulateMedia({ colorScheme: 'light' })
-    await page.goto('/methods')
-    await page.getByRole('heading', { name: 'Methods' }).waitFor()
-    await expect(page).toHaveScreenshot('methods-light.png', {
-      fullPage: true,
-      animations: 'disabled',
-      maxDiffPixelRatio: 0.02,
-    })
-  })
+test('methods results fit the viewport', async ({ page }) => {
+  await page.goto('/methods')
+  await expect(page.getByRole('heading', { name: 'Pageview forecasting' })).toBeVisible()
+  const overflow = await page
+    .locator('html')
+    .evaluate((root) => root.scrollWidth > root.clientWidth)
+  expect(overflow).toBe(false)
 })

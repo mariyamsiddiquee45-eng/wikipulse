@@ -1,29 +1,13 @@
-import MiniSearch from 'minisearch'
-import { useMemo, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { EmptyState, ErrorState, LoadingBlock } from '../components/States'
 import { useSearchShard } from '../data/hooks'
-import type { SearchShard } from '../data/types'
 import { articlePath, formatDate, searchPath } from '../lib/format'
-import { searchPrefix } from '../lib/search'
+import { searchArticles, searchPrefix } from '../lib/search'
 import { usePageMeta } from '../lib/usePageMeta'
-
-type Entry = SearchShard['articles'][number]
 
 function SearchResults({ query, prefix }: { query: string; prefix: string }) {
   const resource = useSearchShard(prefix)
-  const articles = resource.status === 'ready' ? resource.data.articles : null
-  const index = useMemo(() => {
-    if (!articles) return null
-    const mini = new MiniSearch<Entry>({
-      fields: ['title', 'description'],
-      storeFields: ['slug', 'title', 'description', 'url', 'last_day'],
-      idField: 'slug',
-    })
-    mini.addAll(articles)
-    return mini
-  }, [articles])
-
   if (resource.status === 'loading') return <LoadingBlock lines={5} />
   if (resource.status === 'error' && resource.notFound) {
     return (
@@ -35,10 +19,7 @@ function SearchResults({ query, prefix }: { query: string; prefix: string }) {
   if (resource.status === 'error') {
     return <ErrorState message={resource.error} retry={resource.retry} />
   }
-  if (!index) return null
-  const results = index
-    .search(query, { prefix: true, fuzzy: 0.2, boost: { title: 2 } })
-    .slice(0, 50) as unknown as Entry[]
+  const results = searchArticles(resource.data.articles, query).slice(0, 50)
 
   if (results.length === 0) {
     return (

@@ -47,6 +47,8 @@ web/blob-report/
 web/.lighthouseci/
 web/lhci-results/
 web/public/data/
+/web/public/sitemap.xml
+/web/public/robots.txt
 npm-debug.log*
 yarn-error.log*
 pnpm-debug.log*
@@ -64,3 +66,10 @@ desktop.ini
 logs/
 tmp/
 .cache/
+
+# Local planning and assistant notes
+/improvises.md
+/.ai-notes/
+/.opencode/
+/AGENTS.md
+/docs/BUILD_PROMPT.md

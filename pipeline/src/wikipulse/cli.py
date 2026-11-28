@@ -1,5 +1,6 @@
 """Typer command line entry points."""
 
+import json
 import logging
 import os
 from datetime import date, timedelta
@@ -13,14 +14,17 @@ from wikipulse.candidates import select_candidates
 from wikipulse.classifier import ClassifierError, classify_spikes, train_classifier
 from wikipulse.client import WikimediaClient
 from wikipulse.config import Settings
-from wikipulse.embeddings import SentenceTransformerEmbedder, ensure_summaries
 from wikipulse.events import cluster_range
 from wikipulse.export import ExportError, export_all
 from wikipulse.features import FeatureSet, collect_features, detect_range, features_frame
+from wikipulse.filters import is_article_title
+from wikipulse.forecast import benchmark
 from wikipulse.history import fetch_candidate_history
 from wikipulse.ingest import backfill, last_complete_day
 from wikipulse.labels import load_labels, run_label_session, sample_spikes
+from wikipulse.quality import validate_article_daily, validate_top
 from wikipulse.run_daily import run_daily
+from wikipulse.summaries import ensure_summaries
 
 app = typer.Typer(help="WikiPulse data pipeline.", no_args_is_help=True)
 
@@ -292,11 +296,8 @@ def cluster(
     start: Annotated[str | None, typer.Option(help="First day, YYYY-MM-DD.")] = None,
     end: Annotated[str | None, typer.Option(help="Last day, YYYY-MM-DD.")] = None,
     days: Annotated[int, typer.Option(help="Number of days ending at the last complete day.")] = 7,
-    model: Annotated[str, typer.Option(help="Sentence-transformers model name.")] = (
-        "sentence-transformers/all-MiniLM-L6-v2"
-    ),
 ) -> None:
-    """Fetch summaries, embed spike articles and build daily events."""
+    """Fetch summaries and group daily pageview spikes."""
     _configure_logging()
     settings = Settings()
     begin, finish = _date_range(start, end, days)
@@ -310,7 +311,7 @@ def cluster(
         ).fetchall()
     ]
     fetched, failed = ensure_summaries(connection, client, articles)
-    events = cluster_range(connection, settings, begin, finish, SentenceTransformerEmbedder(model))
+    events = cluster_range(connection, begin, finish)
     db.finish_run(
         connection,
         run_id,
@@ -385,3 +386,50 @@ def run_daily_command(
         for failure in summary.failures:
             typer.echo(failure, err=True)
         raise typer.Exit(code=1)
+
+
+@app.command("benchmark-forecast")
+def benchmark_forecast(
+    start: Annotated[str, typer.Option(help="First target day, YYYY-MM-DD.")],
+    end: Annotated[str, typer.Option(help="Last target day, YYYY-MM-DD.")],
+    holdout_days: Annotated[int, typer.Option(min=7)] = 60,
+    articles: Annotated[int, typer.Option(min=3, max=100)] = 36,
+    availability_lag: Annotated[int, typer.Option(min=1, max=7)] = 2,
+) -> None:
+    """Fetch a fixed cohort and write a reproducible pageview forecast benchmark."""
+    _configure_logging()
+    settings = Settings()
+    first, last = _date_range(start, end, 365)
+    if last > last_complete_day():
+        raise typer.BadParameter("Use completed days in UTC.")
+    if (last - first).days + 1 < holdout_days + 35:
+        raise typer.BadParameter("Allow at least 35 development days plus the holdout.")
+    cohort_day = first - timedelta(days=1)
+    client = WikimediaClient(settings)
+    top = client.fetch_top(cohort_day)
+    if len(top.items) != 1 or top.items[0].date != cohort_day:
+        raise typer.BadParameter("The cohort response does not match the requested day.")
+    validate_top(top.items[0].articles)
+    ranked = sorted(top.items[0].articles, key=lambda item: item.rank)
+    eligible = [
+        item.article for item in ranked if is_article_title(item.article, settings.denylist_items)
+    ]
+    if len(eligible) < articles:
+        raise typer.BadParameter("The cohort day has fewer eligible titles than requested.")
+    cohort = [eligible[index * (len(eligible) - 1) // (articles - 1)] for index in range(articles)]
+    history_start = first - timedelta(days=35)
+    series = {}
+    for article in cohort:
+        response = client.fetch_article_daily(article, history_start, last)
+        validate_article_daily(response.items)
+        series[article] = {item.date: item.views for item in response.items}
+    report = benchmark(
+        series, first, last, holdout_days=holdout_days, availability_lag=availability_lag
+    )
+    report["cohort_day"] = cohort_day.isoformat()
+    report["cohort_method"] = "Evenly spaced ranks in the eligible top-article list"
+    report["history_start"] = history_start.isoformat()
+    settings.reports_dir.mkdir(parents=True, exist_ok=True)
+    path = settings.reports_dir / "forecast.json"
+    path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    typer.echo(f"Forecast benchmark written to {path}")

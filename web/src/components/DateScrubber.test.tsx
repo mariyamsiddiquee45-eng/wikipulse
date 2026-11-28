@@ -16,8 +16,8 @@ describe('DateScrubber', () => {
         <Location />
       </MemoryRouter>,
     )
-    const slider = screen.getByLabelText(/Browse the archive/)
-    fireEvent.change(slider, { target: { value: '0' } })
+    const picker = screen.getByLabelText(/Archive/)
+    fireEvent.change(picker, { target: { value: '2026-11-23' } })
     expect(screen.getByTestId('location')).toHaveTextContent('/d/2026-11-23')
     expect(screen.getByRole('link', { name: 'Previous day' })).toHaveAttribute(
       'href',

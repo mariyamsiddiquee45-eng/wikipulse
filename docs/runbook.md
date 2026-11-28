@@ -61,7 +61,7 @@ failed run and writes `data/export/status.json`.
 
 ## Containers
 
-The pipeline image uses CPU-only PyTorch, a pinned base image and a non-root user. The
+The pipeline image uses a pinned base image and a non-root user. The
 preview image serves the built site; it uses committed test fixtures unless a real export is
 present when the image is built.
 
@@ -110,6 +110,19 @@ npm run build --prefix web
 npm run preview --prefix web
 ```
 
+## Local release check
+
+Run `scripts/local-release.sh` in a terminal with network access. It installs the locked
+dependencies and browser binaries, runs the standard fixture checks, evaluates the yearly
+forecast, and builds a fresh 30-day archive. It then checks the real export in Chromium
+and starts the local preview at `http://127.0.0.1:4174`. The browser checks use port 4175
+so they can run while an older preview is open on port 4173.
+
+Configure `WIKIPULSE_CONTACT` in `.env` for the data fetch. When there is no `.env` or
+environment override, the local script uses the public project issue tracker as contact
+information. To refresh a verified local build, run
+`scripts/publish-daily.sh --build-only` in the prepared environment.
+
 ## Deploy to Cloudflare Pages
 
 One-time project creation, direct upload:
@@ -118,34 +131,53 @@ One-time project creation, direct upload:
 npx wrangler pages project create wikipulse --production-branch main
 ```
 
-Deploy after a successful export and build:
+Set the following on the publishing host.
+
+- `WIKIPULSE_CONTACT` in the repository's `.env` for Wikimedia requests.
+- `WIKIPULSE_PAGES_PROJECT` in the scheduled job environment.
+- `WIKIPULSE_SITE_URL` to the public HTTPS origin for sitemap generation.
+- A preinstalled Wrangler CLI authenticated to the Pages project. Use a project deployment
+  credential stored in the host's secret store.
+
+Install the locked Python and web dependencies before scheduling. The command below holds
+a lock over the data directory, runs the pipeline, checks the latest UTC export and its
+hashes, builds the site, checks links, then deploys. Failed runs leave the hosted release
+available. The job uses persistent storage for DuckDB and the Wikimedia cache.
 
 ```sh
-npx wrangler pages deploy web/dist --project-name wikipulse
+scripts/publish-daily.sh --build-only
+scripts/publish-daily.sh
 ```
 
-The free `*.pages.dev` address works until a custom domain exists. Never hardcode the origin:
-set `WIKIPULSE_SITE_URL` before running `npm run seo --prefix web` to generate `sitemap.xml`
-and `robots.txt`; otherwise those files are omitted.
-
-`web/public/_headers` is copied into the build and applies the CSP, referrer, permissions and
-caching rules. Do not add permissive CORS headers; the data is same-origin.
+`--build-only` verifies the same publication inputs and generates `web/dist`. For a custom
+data directory, export the absolute `WIKIPULSE_DATA_DIR` in the job environment.
 
 ## Schedule
 
-Linux cron, 06:30 local time:
+Example daily schedule in UTC. Set credentials and the project in the job environment,
+and create the log directory before enabling the schedule.
 
 ```cron
-30 6 * * * cd /srv/wikipulse && uv run --project pipeline wikipulse run-daily >> data/run-daily.log 2>&1
+CRON_TZ=UTC
+30 10 * * * /srv/wikipulse/scripts/publish-daily.sh >> /srv/wikipulse/data/publish.log 2>&1
 ```
 
-Windows Task Scheduler, daily:
+For a first 30-day release, set `WIKIPULSE_PUBLISH_INGEST_DAYS=58` and
+`WIKIPULSE_PUBLISH_WINDOW_DAYS=30` on the initial run. The additional 28 days provide rank
+history for selecting candidates. The regular schedule only refreshes the recent window.
 
-```powershell
-powershell.exe -NoProfile -Command "Set-Location S:\wikiLights; uv run --project pipeline wikipulse run-daily"
+Monitor exit status and the public `/data/manifest.json` date. After an extended interruption,
+backfill the missing interval before resuming regular publication.
+
+## Forecast benchmark
+
+```sh
+uv run --project pipeline wikipulse benchmark-forecast --start 2024-01-01 --end 2024-12-31
 ```
 
-Use the real path and run the task under an account that can write `data/`.
+The benchmark writes `data/reports/forecast.json`. A later export includes its summary on
+Methods. The JSON report records the cohort, range, data hash, baseline comparison, error
+by traffic band, and largest misses.
 
 ## Stale data
 
@@ -157,8 +189,6 @@ deployment looks empty.
 
 - `MissingContactError`: set `WIKIPULSE_CONTACT` in `.env` to a real address.
 - Edit analytics absent: expected for roughly the last two months; the day stays retryable.
-- Embedding model download is slow: the first `cluster` or `run-daily` downloads about
-  90 MB from Hugging Face. Later runs use the cache.
 - Article page falls back to Wikipedia: the export article cap was reached, or the article
   never spiked in the exported period.
 - Export refused: a schema or the 150 KB gzip day budget failed. The previous published

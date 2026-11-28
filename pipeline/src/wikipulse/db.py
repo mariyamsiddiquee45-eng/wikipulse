@@ -20,6 +20,7 @@ _TABLES = (
     "spikes",
     "events",
     "days",
+    "processed_days",
     "runs",
 )
 
@@ -61,6 +62,9 @@ CREATE TABLE IF NOT EXISTS days (
     edits_ok BOOLEAN NOT NULL DEFAULT FALSE,
     error VARCHAR,
     updated_at TIMESTAMP NOT NULL
+);
+CREATE TABLE IF NOT EXISTS processed_days (
+    day DATE PRIMARY KEY
 );
 CREATE TABLE IF NOT EXISTS spikes (
     spike_id VARCHAR PRIMARY KEY,

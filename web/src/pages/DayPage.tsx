@@ -1,9 +1,10 @@
 import { Link, useParams } from 'react-router-dom'
+import { DailyTraffic } from '../components/DailyTraffic'
 import { DateScrubber } from '../components/DateScrubber'
 import { RankedList } from '../components/RankedList'
 import { EmptyState, ErrorState, LoadingBlock } from '../components/States'
 import { useDay, useManifest } from '../data/hooks'
-import { dayPath, formatDate } from '../lib/format'
+import { formatDate } from '../lib/format'
 import { usePageMeta } from '../lib/usePageMeta'
 import { NotFoundPage } from './NotFoundPage'
 
@@ -62,23 +63,20 @@ export function DayPage() {
           {day.data.events.length} {day.data.events.length === 1 ? 'event' : 'events'}
         </p>
       </header>
-      <section className="card" aria-label={`Events on ${formatDate(day.data.day)}`}>
-        {day.data.events.length ? (
-          <RankedList events={day.data.events} />
-        ) : (
-          <EmptyState title="No spike events on this day">
-            <p>No candidate crossed the detection threshold.</p>
-          </EmptyState>
-        )}
-      </section>
       {manifest.status === 'ready' ? (
-        <section className="card">
+        <section className="card archive-panel">
           <DateScrubber days={manifest.data.days} current={day.data.day} />
         </section>
       ) : null}
-      <p className="small muted">
-        <Link to={dayPath(day.data.day)}>Permalink for this day</Link>
-      </p>
+      <section className="card" aria-label={`Events on ${formatDate(day.data.day)}`}>
+        <h2>Detected spikes</h2>
+        {day.data.events.length ? (
+          <RankedList events={day.data.events} />
+        ) : (
+          <p className="muted">No tracked spike crossed the detection threshold on this date.</p>
+        )}
+      </section>
+      <DailyTraffic day={day.data} />
     </div>
   )
 }

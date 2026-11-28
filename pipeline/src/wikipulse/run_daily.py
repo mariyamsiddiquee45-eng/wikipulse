@@ -9,12 +9,12 @@ from wikipulse.candidates import select_candidates
 from wikipulse.classifier import classify_spikes, load_model
 from wikipulse.client import WikimediaClient
 from wikipulse.config import Settings
-from wikipulse.embeddings import Embedder, SentenceTransformerEmbedder, ensure_summaries
 from wikipulse.events import cluster_range
 from wikipulse.export import ExportSummary, export_all
 from wikipulse.features import detect_range
 from wikipulse.history import fetch_candidate_history
 from wikipulse.ingest import backfill, last_complete_day
+from wikipulse.summaries import ensure_summaries
 
 logger = logging.getLogger(__name__)
 
@@ -37,16 +37,17 @@ def run_daily(
     settings: Settings,
     *,
     client: WikimediaClient | None = None,
-    embedder: Embedder | None = None,
     ingest_days: int = 7,
     window_days: int = 3,
 ) -> DailySummary:
     """Ingest, detect, score, cluster and export; exits non-zero via the caller on failure."""
+    if not 1 <= window_days <= ingest_days:
+        raise ValueError("Require 1 <= window days <= ingest days")
+    source = client or WikimediaClient(settings)
     connection = db.connect(settings)
     run_id = db.start_run(connection, "run-daily")
     end = last_complete_day()
     window_start = end - timedelta(days=window_days - 1)
-    source = client or WikimediaClient(settings)
     summary = DailySummary(data_through=end.isoformat())
     try:
         ingest = backfill(
@@ -55,6 +56,7 @@ def run_daily(
             connection,
             end - timedelta(days=ingest_days - 1),
             end,
+            require_edits=False,
         )
         summary.ingested_days = ingest.days_ingested
         summary.failures.extend(ingest.failures)
@@ -81,16 +83,9 @@ def run_daily(
             ).fetchall()
         ]
         ensure_summaries(connection, source, spike_articles)
-        events = cluster_range(
-            connection,
-            settings,
-            window_start,
-            end,
-            embedder or SentenceTransformerEmbedder(),
-        )
+        events = cluster_range(connection, window_start, end)
         summary.events = len(events)
         summary.articles = len(spike_articles)
-        summary.export = export_all(settings, connection)
         db.finish_run(
             connection,
             run_id,
@@ -104,6 +99,8 @@ def run_daily(
             },
             failures=summary.failures,
         )
+        if not summary.failures:
+            summary.export = export_all(settings, connection)
         return summary
     except Exception as exc:
         db.finish_run(
@@ -115,3 +112,5 @@ def run_daily(
         )
         logger.exception("Daily run failed")
         raise
+    finally:
+        connection.close()

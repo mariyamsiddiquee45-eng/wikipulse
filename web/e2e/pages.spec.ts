@@ -2,12 +2,17 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
 test.describe('public pages', () => {
-  test('home shows the latest day, ranked list and bubbles', async ({ page }) => {
+  test('home shows the latest day and sortable rankings', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('biggest pageview jumps')
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Wikipedia pageview spikes')
     await expect(page.getByRole('region', { name: /Events on/ })).toBeVisible()
     await expect(page.locator('.event-item').first()).toBeVisible()
-    await expect(page.locator('.bubble-svg')).toBeVisible()
+    await expect(page.getByRole('table')).toBeVisible()
+    await page.getByLabel('Rank by').selectOption('score')
+    await expect(page.getByRole('columnheader', { name: 'Spike score' })).toHaveAttribute(
+      'aria-sort',
+      'descending',
+    )
     await expect(page.locator('.event-item').first().getByRole('link')).toHaveAttribute(
       'href',
       /^\/e\//,
@@ -23,6 +28,9 @@ test.describe('public pages', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.locator('svg.chart')).toBeVisible()
     await expect(page.getByText('Spike days')).toBeVisible()
+    await page.getByLabel('Period').selectOption('30')
+    await page.getByText('Daily values').click()
+    await expect(page.getByRole('columnheader', { name: 'Weekday median' })).toBeVisible()
   })
 
   test('search finds an indexed article', async ({ page }) => {
@@ -45,13 +53,12 @@ test.describe('public pages', () => {
     await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
   })
 
-  test('theme choice persists across reloads', async ({ page }) => {
+  test('uses a light theme with a dark OS preference and saved setting', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.addInitScript(() => localStorage.setItem('wikipulse-theme', 'dark'))
     await page.goto('/')
-    await page.getByRole('button', { name: /Switch to (dark|light) theme/ }).click()
-    const theme = await page.locator('html').getAttribute('data-theme')
-    expect(theme === 'dark' || theme === 'light').toBe(true)
-    await page.reload()
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme ?? '')
+    await expect(page.locator('html')).toHaveCSS('color-scheme', 'light')
+    await expect(page.getByRole('button', { name: /Switch to .* theme/ })).toHaveCount(0)
   })
 
   test('data failure shows a retry state', async ({ page }) => {

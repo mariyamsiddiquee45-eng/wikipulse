@@ -64,22 +64,36 @@ are required.
 
 ## Events and spike types
 
-Article title plus summary is embedded with all-MiniLM-L6-v2 on CPU and cached per article.
-Each day's spikes are clustered with HDBSCAN on L2-normalized vectors, minimum cluster size
-2. Noise points become single-article events. Very small days use a deterministic
-cosine-similarity fallback because HDBSCAN is unstable on ties. Event labels come from the
-highest-scoring member. Spike types use documented rules:
+Articles are grouped within each UTC day when all members share at least two significant
+title terms with each other and at least half of their combined terms. Conflicting edition
+years prevent a match. Unmatched spikes remain visible as single-article events. The title
+of the highest-scoring article names each group. Spike types use documented rules:
 
 - Always-on: high baseline and peak ratio below 2.
 - Recurring: a spike within the previous 30 days.
 - Slow burn: rise time at least 3 days.
 - Flash: half-life at most 2 days, otherwise peak ratio at least 2.
 
+## Next-day view benchmark
+
+`wikipulse benchmark-forecast` selects a cohort from the top-article list preceding the
+evaluation start, so inclusion does not use holdout data. It uses a two-day availability
+lag by default. The lag is an assumption for historical replay, since publication times
+of individual historical counts are not recorded. Every method is scored on the same
+eligible article-days. The report records observed, eligible and expected holdout counts.
+
+Ridge regression and histogram gradient boosting predict log-transformed views. Features
+include calendar lags, recent and weekly medians, trend, volatility, history coverage and
+weekday. The ridge comparison with lags alone measures the effect of the feature groups.
+The comparison also includes three transparent baselines. Validation chooses the model,
+a later calibration block estimates a nominal 80% interval and the final holdout measures
+MAE, WAPE and observed interval coverage. The holdout remains separate from model selection.
+
 ## Limitations
 
 - Human labels exist but are imbalanced; the pilot classifier is not good enough to ship.
 - Edit surge is unavailable for recent days and only covers the daily top 100 edited pages.
-- Events are grouped by title and summary embeddings; there is no link-graph signal yet.
+- Title overlap can miss related articles whose names differ. The chart shows traffic evidence and sourced context where available.
 - Single-article events are not independently confirmed as real-world events.
 - The local archive is a 28-day window; the pipeline supports the full five-year window.
 - Cloudflare Pages Free allows 20,000 files. The export caps article files at 12,000, so an

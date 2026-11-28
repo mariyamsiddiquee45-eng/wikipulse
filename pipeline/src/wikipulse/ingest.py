@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Protocol
 
 import duckdb
+from pydantic import ValidationError
 
 from wikipulse import db, quality
 from wikipulse.client import WikimediaError
@@ -54,41 +55,46 @@ class BackfillSummary:
     failures: list[str] = field(default_factory=list)
 
 
-def ingest_day(client: IngestSource, connection: duckdb.DuckDBPyConnection, day: date) -> DayIngest:
+def ingest_day(
+    client: IngestSource,
+    connection: duckdb.DuckDBPyConnection,
+    day: date,
+    *,
+    force: bool = False,
+    require_edits: bool = True,
+) -> DayIngest:
     """Fetch and upsert one day; failures are recorded in the days table, not raised."""
     result = DayIngest(day=day)
-    top_ok = False
-    edits_ok = False
+    top_ok, edits_ok = db.day_flags(connection, day)
 
-    try:
-        top = client.fetch_top(day)
-        if len(top.items) != 1 or top.items[0].date != day:
-            raise WikimediaError(f"Top response does not describe {day}")
-        quality.validate_top(top.items[0].articles)
-        result.top_rows = db.upsert_top(connection, day, top.items[0].articles)
-        top_ok = True
-    except (WikimediaError, quality.DataQualityError) as exc:
-        result.failures.append(f"top {day}: {exc}")
-        logger.warning("Top pageviews failed for %s: %s", day, exc)
+    if force or not top_ok:
+        try:
+            top = client.fetch_top(day, force=force)
+            if len(top.items) != 1 or top.items[0].date != day or not top.items[0].articles:
+                raise WikimediaError(f"Top response has no valid pageviews for {day}")
+            quality.validate_top(top.items[0].articles)
+            result.top_rows = db.upsert_top(connection, day, top.items[0].articles)
+            top_ok = True
+        except (WikimediaError, quality.DataQualityError, ValidationError) as exc:
+            result.failures.append(f"top {day}: {exc}")
+            logger.warning("Top pageviews failed for %s: %s", day, exc)
 
-    try:
-        edited = client.fetch_edited(day)
-        pages = [
-            page
-            for item in edited.items
-            for result_item in item.results
-            for page in result_item.top
-        ]
-        quality.validate_edits(pages)
-        result.edit_rows = db.upsert_edits(connection, day, pages)
-        # Edit analytics publish about two months late; an empty response means
-        # "not published yet", never "zero edits", so the day stays retryable.
-        edits_ok = bool(pages)
-        if not pages:
-            logger.info("Edit analytics not published yet for %s; will retry", day)
-    except (WikimediaError, quality.DataQualityError) as exc:
-        result.failures.append(f"edits {day}: {exc}")
-        logger.warning("Edit analytics failed for %s: %s", day, exc)
+    if force or not edits_ok:
+        try:
+            edited = client.fetch_edited(day, force=force)
+            pages = [
+                page for item in edited.items for interval in item.results for page in interval.top
+            ]
+            if pages:
+                quality.validate_edits(pages)
+                result.edit_rows = db.upsert_edits(connection, day, pages)
+                edits_ok = True
+            else:
+                logger.info("Edit analytics not published yet for %s; will retry", day)
+        except (WikimediaError, quality.DataQualityError, ValidationError) as exc:
+            if require_edits:
+                result.failures.append(f"edits {day}: {exc}")
+            logger.warning("Edit analytics failed for %s: %s", day, exc)
 
     db.mark_day(
         connection,
@@ -107,6 +113,8 @@ def backfill(
     start: date,
     end: date,
     force: bool = False,
+    *,
+    require_edits: bool = True,
 ) -> BackfillSummary:
     """Ingest every day in the inclusive range, skipping days already complete."""
     if start > end:
@@ -123,7 +131,9 @@ def backfill(
         if not force and top_ok and edits_ok:
             summary.days_skipped += 1
         else:
-            result = ingest_day(client, connection, current)
+            result = ingest_day(
+                client, connection, current, force=force, require_edits=require_edits
+            )
             if result.ok:
                 summary.days_ingested += 1
             else:
