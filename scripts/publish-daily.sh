@@ -10,6 +10,7 @@ flock -n 9
 
 if [[ "${1:-}" != "--build-only" ]]; then
   : "${WIKIPULSE_PAGES_PROJECT:?Set WIKIPULSE_PAGES_PROJECT to the Cloudflare Pages project}"
+  : "${WIKIPULSE_SITE_URL:?Set WIKIPULSE_SITE_URL to the public HTTPS origin}"
   command -v wrangler >/dev/null
 fi
 

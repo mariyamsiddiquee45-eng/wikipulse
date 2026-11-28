@@ -5,6 +5,7 @@ All notable changes to WikiPulse. Generated from conventional commits with git-c
 
 - Add a status page with archive coverage and publication warnings.
 - Add an RSS feed, per-day and per-article CSV downloads, and prerendered route metadata.
+- Add routes for archive browsing and structured data for article and event pages.
 - Add a 404 page and canonical and social metadata for archive routes.
 - Fetch candidate history and article summaries with bounded concurrency.
 - Make inline links distinguishable without relying on color.

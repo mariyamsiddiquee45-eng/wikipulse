@@ -5,6 +5,7 @@ import { typeClass } from '../components/typeClass'
 import { useArticle } from '../data/hooks'
 import { dayPath, formatDate, formatNumber, searchPath } from '../lib/format'
 import { usePageMeta } from '../lib/usePageMeta'
+import { useStructuredData } from '../lib/useStructuredData'
 
 export function ArticlePage() {
   const { slug = '' } = useParams()
@@ -16,6 +17,19 @@ export function ArticlePage() {
       ? `${article.title}: Wikipedia pageview history and spikes.`
       : 'This article page does not exist.',
   })
+  useStructuredData(
+    article
+      ? {
+          '@context': 'https://schema.org',
+          '@type': 'Dataset',
+          name: `${article.title} daily pageviews`,
+          url: `${window.location.origin}/a/${article.slug}`,
+          temporalCoverage: `${article.first_day}/${article.last_day}`,
+          isBasedOn: article.url,
+          creator: { '@type': 'Organization', name: 'WikiPulse' },
+        }
+      : null,
+  )
 
   if (resource.status === 'loading') return <LoadingBlock lines={8} />
   if (resource.status === 'error' && resource.notFound) {

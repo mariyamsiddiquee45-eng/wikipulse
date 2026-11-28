@@ -4,6 +4,7 @@ import { typeClass } from '../components/typeClass'
 import { useDay, useManifest } from '../data/hooks'
 import { articlePath, dayPath, formatDate, formatNumber } from '../lib/format'
 import { usePageMeta } from '../lib/usePageMeta'
+import { useStructuredData } from '../lib/useStructuredData'
 
 const ID_PATTERN = /^(\d{4})(\d{2})(\d{2})-/
 
@@ -21,6 +22,24 @@ export function EventPage() {
       ? `${event.label}: ${event.members.length} Wikipedia articles spiked on ${formatDate(day)}.`
       : 'This event page does not exist.',
   })
+  useStructuredData(
+    event
+      ? {
+          '@context': 'https://schema.org',
+          '@type': 'ItemList',
+          name: event.label,
+          itemListElement: event.members.map((member, index) => ({
+            '@type': 'ListItem',
+            position: index + 1,
+            item: {
+              '@type': 'Article',
+              name: member.title,
+              url: `https://en.wikipedia.org/wiki/${encodeURIComponent(member.article)}`,
+            },
+          })),
+        }
+      : null,
+  )
 
   if (!match) {
     return (

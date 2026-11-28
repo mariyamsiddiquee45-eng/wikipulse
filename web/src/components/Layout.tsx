@@ -14,7 +14,8 @@ function StaleBanner() {
       <p className="notice" role="status">
         {through
           ? `Data is current through ${formatDate(through)} UTC. A newer complete day is pending.`
-          : 'No complete Wikimedia pageview day is available yet.'}
+          : 'No complete Wikimedia pageview day is available yet.'}{' '}
+        <Link to="/status">Publication status</Link>
       </p>
     </div>
   )

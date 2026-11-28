@@ -33,9 +33,9 @@ export function AboutPage() {
       <h2>How it works</h2>
       <p>
         A Python pipeline ingests daily top-1000 pageviews, fetches history for candidate articles,
-        computes features, applies a rule-based detector, and groups spikes into events with
-        sentence embeddings and HDBSCAN. A React app reads the exported JSON from the same origin.
-        There is no runtime server and no account system.
+        computes features, applies a rule-based detector, and groups same-day spikes with related
+        titles into events. A React app reads the exported JSON from the same origin. There is no
+        runtime server and no account system.
       </p>
 
       <h2>Independence</h2>

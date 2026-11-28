@@ -87,7 +87,10 @@ for (const day of manifest.days) {
   }
 }
 
+const articleRouteLimit = Number(process.env.WIKIPULSE_MAX_ARTICLE_ROUTES ?? 5000)
+let articleRoutes = 0
 for (const record of manifest.files) {
+  if (articleRoutes >= articleRouteLimit) break
   const match = /^articles\/[a-z0-9-]{1,2}\/([a-z0-9-]+)\.json$/.exec(record.path)
   if (!match) continue
   const article = JSON.parse(readFileSync(join(data, record.path), 'utf8'))
@@ -97,6 +100,7 @@ for (const record of manifest.files) {
     article.description ??
       `${article.title}: Wikipedia pageview history, spikes, and recent traffic.`,
   )
+  articleRoutes += 1
   routes += 1
 }
 
