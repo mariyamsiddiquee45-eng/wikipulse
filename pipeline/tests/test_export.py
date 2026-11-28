@@ -112,6 +112,20 @@ def test_invalid_document_is_rejected() -> None:
         _validate("day", {"schema_version": 1, "day": "not-a-date", "events": []})
 
 
+def test_status_reports_archive_gaps_and_reduced_coverage(tmp_path: Path) -> None:
+    settings = Settings(data_dir=tmp_path / "data", max_candidates_per_day=60)
+    connection = _seed()
+    older = date(2026, 11, 23)
+    db.mark_day(connection, older, top_ok=True, edits_ok=False)
+    cluster_day(connection, older)
+
+    export_all(settings, connection)
+
+    status = json.loads((settings.export_dir / "status.json").read_text(encoding="utf-8"))
+    assert any("missing 1 pageview days" in warning for warning in status["warnings"])
+    assert any("capped at 60" in warning for warning in status["warnings"])
+
+
 def test_processed_quiet_day_exported_but_ingestion_only_day_is_not(tmp_path: Path) -> None:
     settings = Settings(data_dir=tmp_path / "data")
     connection = _seed()

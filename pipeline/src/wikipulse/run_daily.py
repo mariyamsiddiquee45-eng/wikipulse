@@ -108,6 +108,8 @@ def run_daily(
             failures=summary.warnings,
         )
         summary.export = export_all(settings, connection)
+        if summary.export.data_through is not None:
+            summary.data_through = summary.export.data_through.isoformat()
         return summary
     except Exception as exc:
         db.finish_run(
