@@ -76,11 +76,15 @@ def ensure_summaries(
     fetched = 0
     failed = 0
     if workers == 1:
-        for article in pending:
+        for index, article in enumerate(pending, start=1):
             summary, missing, error = _fetch(client, article, force)
             added, lost = _record(connection, article, summary, missing, error)
             fetched += added
             failed += lost
+            if index % 50 == 0 or index == len(pending):
+                logger.info(
+                    "Summaries %d/%d; %d fetched, %d failed", index, len(pending), fetched, failed
+                )
         return fetched, failed
 
     factory = client_factory
@@ -97,10 +101,14 @@ def ensure_summaries(
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futures = {pool.submit(fetch_threaded, article): article for article in pending}
-        for future in as_completed(futures):
+        for index, future in enumerate(as_completed(futures), start=1):
             article = futures[future]
             summary, missing, error = future.result()
             added, lost = _record(connection, article, summary, missing, error)
             fetched += added
             failed += lost
+            if index % 50 == 0 or index == len(pending):
+                logger.info(
+                    "Summaries %d/%d; %d fetched, %d failed", index, len(pending), fetched, failed
+                )
     return fetched, failed

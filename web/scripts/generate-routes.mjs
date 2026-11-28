@@ -88,6 +88,9 @@ for (const day of manifest.days) {
 }
 
 const articleRouteLimit = Number(process.env.WIKIPULSE_MAX_ARTICLE_ROUTES ?? 5000)
+if (!Number.isInteger(articleRouteLimit) || articleRouteLimit < 0) {
+  throw new Error('WIKIPULSE_MAX_ARTICLE_ROUTES must be a non-negative integer.')
+}
 let articleRoutes = 0
 for (const record of manifest.files) {
   if (articleRoutes >= articleRouteLimit) break
