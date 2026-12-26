@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Label studio · WikiPulse</title>
+  <link rel="stylesheet" href="/studio.css">
+  <script src="/studio.js" defer></script>
+</head>
+<body>
+  <header><div class="wrap bar">
+    <div class="brand"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#304ec8"/><path d="M5 18h6l4-10 5 18 3-8h6" fill="none" stroke="white" stroke-width="2.4" stroke-linejoin="round"/></svg>WikiPulse</div>
+    <span class="section">Label studio</span>
+    <button id="help">Label guide <kbd>?</kbd></button>
+  </div></header>
+  <main class="wrap">
+    <div id="message" role="alert" hidden><span id="error"></span> <a href="/">Reload</a></div>
+    <div class="bar progress">
+      <div class="meter"><span><b id="total">–</b> labeled</span><progress aria-label="Labeled spikes" id="progress" value="0" max="1"></progress><span id="left"></span></div>
+      <span id="session"></span>
+    </div>
+    <div id="loading">Opening your local archive…</div>
+    <div hidden id="work">
+      <article class="card">
+        <div class="bar eyebrow"><span>English Wikipedia</span><span class="dot"></span><time id="date"></time></div>
+        <h1 id="article"></h1>
+        <p id="redirect" hidden></p>
+        <p id="description"></p>
+        <div id="context">
+          <p id="summary"></p><button id="more" aria-expanded="false" hidden>Read more</button>
+        </div>
+        <div class="links">
+          <a id="wiki" target="_blank" rel="noreferrer">Wikipedia ↗ <kbd>W</kbd></a>
+          <a id="news" target="_blank" rel="noreferrer">News near this date ↗ <kbd>F</kbd></a>
+        </div>
+        <div class="stats">
+          <div>Spike day<strong id="views"></strong></div>
+          <div>Usual views<strong id="baseline"></strong></div>
+          <div>Times usual<strong id="ratio"></strong></div>
+        </div>
+        <div class="bar legend"><b>Daily views</b><span><i></i>Observed</span><span><i class="dash"></i>Usual</span></div>
+        <svg id="chart" viewBox="0 0 560 158" role="img" aria-label="Pageviews around the selected day"></svg>
+        <p id="caption"></p>
+      </article>
+      <aside class="card">
+        <h2>What explains the spike?</h2>
+        <p class="sub">Choose one. Each label saves and advances.</p>
+        <div id="choices">
+          <button data-action="event"><kbd>E</kbd><span><b>Event</b>A specific story or incident, like a match result or a new release.</span></button>
+          <button data-action="recurring"><kbd>R</kbd><span><b>Recurring</b>An expected cycle, like a holiday or an annual awards show.</span></button>
+          <button data-action="noise"><kbd>N</kbd><span><b>Noise</b>Evidence of a traffic artifact, such as a page move or automated visits.</span></button>
+          <button data-action="skip"><kbd>S</kbd><span><b>Not sure? Skip</b>Set aside without labeling.</span></button>
+        </div>
+        <label for="note">Evidence note <span>optional</span></label>
+        <input id="note" maxlength="500" autocomplete="off" placeholder="Reason or source link">
+        <div class="bar feedback"><button id="undo" data-action="undo" disabled>Undo <kbd>Z</kbd></button><span id="status" role="status"></span></div>
+      </aside>
+    </div>
+    <section id="done" class="card" hidden>
+      <h2 id="done-title"></h2><p id="done-text"></p>
+      <button data-action="revisit" id="revisit">Review skipped cards</button>
+      <button data-action="undo" id="undo-last">Undo last choice <kbd>Z</kbd></button>
+    </section>
+    <footer><span>Local review · <b id="counts"></b></span><span>Views: Wikimedia (CC0) · Text: <a id="source" target="_blank" rel="noreferrer">Wikipedia</a> (CC BY-SA 4.0)</span></footer>
+  </main>
+  <dialog id="guide" aria-labelledby="guide-title">
+    <div class="bar"><h2 id="guide-title">Label guide</h2><button id="close">Close <kbd>Esc</kbd></button></div>
+    <p>Look for a reason that fits the <b>highlighted date</b>. A biography tells you who someone is, not why people searched for them that day.</p>
+    <dl>
+      <dt>Spike</dt><dd>A day with far more views than usual. Views count page loads, not unique people.</dd>
+      <dt>Usual views (baseline)</dt><dd>An estimate from the previous 28 days, adjusted for the weekday. “10×” means ten times that estimate.</dd>
+      <dt>E · Event</dt><dd>A dated occurrence explains the interest. If a story lasts two days, both days can be the same event.</dd>
+      <dt>R · Recurring</dt><dd>Interest is expected on a schedule. A holiday returning each year counts; two busy days alone do not.</dd>
+      <dt>N · Noise</dt><dd>There’s a reason to suspect a measurement problem, not just an unfamiliar topic. A big jump alone cannot prove bots.</dd>
+      <dt>S · Skip</dt><dd>Use this when the evidence is weak or conflicting. Skips never become training labels.</dd>
+    </dl>
+    <p><b>W</b> opens the measured page. <b>F</b> searches Google News near the spike date. External links open in a new tab. <b>Z</b> undoes the last choice. <b>Esc</b> leaves the note field or closes this guide.</p>
+  </dialog>
+</body>
+</html>

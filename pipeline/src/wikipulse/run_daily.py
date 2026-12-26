@@ -6,7 +6,7 @@ from datetime import timedelta
 
 from wikipulse import db
 from wikipulse.candidates import select_candidates
-from wikipulse.classifier import classify_spikes, load_model
+from wikipulse.classifier import classifier_ready, classify_spikes
 from wikipulse.client import WikimediaClient
 from wikipulse.config import Settings
 from wikipulse.events import cluster_range
@@ -40,6 +40,7 @@ def run_daily(
     client: WikimediaClient | None = None,
     ingest_days: int = 7,
     window_days: int = 3,
+    defer_export: bool = False,
 ) -> DailySummary:
     """Ingest, detect, score, cluster and export; non-blocking source failures become warnings."""
     if not 1 <= window_days <= ingest_days:
@@ -73,8 +74,11 @@ def run_daily(
 
         features, inserted = detect_range(connection, settings, window_start, end)
         summary.spikes = inserted
-        if settings.apply_classifier and load_model(settings) is not None:
-            classify_spikes(connection, settings, window_start, end)
+        if settings.apply_classifier:
+            if classifier_ready(settings):
+                classify_spikes(connection, settings, window_start, end)
+            else:
+                summary.warnings.append("No classifier qualified for daily scoring.")
 
         spike_articles = [
             str(row[0])
@@ -107,9 +111,10 @@ def run_daily(
             },
             failures=summary.warnings,
         )
-        summary.export = export_all(settings, connection)
-        if summary.export.data_through is not None:
-            summary.data_through = summary.export.data_through.isoformat()
+        if not defer_export:
+            summary.export = export_all(settings, connection)
+            if summary.export.data_through is not None:
+                summary.data_through = summary.export.data_through.isoformat()
         return summary
     except Exception as exc:
         db.finish_run(

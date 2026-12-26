@@ -136,11 +136,19 @@ def upsert_top(
     connection: duckdb.DuckDBPyConnection, day: date, articles: Iterable[TopArticle]
 ) -> int:
     """Insert or replace one day of top-article views; returns the row count."""
-    fetched_at = utc_now()
-    rows = [(day, item.article, item.views, item.rank, fetched_at) for item in articles]
-    if rows:
-        connection.executemany("INSERT OR REPLACE INTO top_daily VALUES (?, ?, ?, ?, ?)", rows)
-    return len(rows)
+    batch = list(articles)
+    if batch:
+        connection.execute(
+            "INSERT OR REPLACE INTO top_daily SELECT ?, unnest(?), unnest(?), unnest(?), ?",
+            [
+                day,
+                [a.article for a in batch],
+                [a.views for a in batch],
+                [a.rank for a in batch],
+                utc_now(),
+            ],
+        )
+    return len(batch)
 
 
 def upsert_edits(
@@ -158,11 +166,19 @@ def upsert_article_daily(
     connection: duckdb.DuckDBPyConnection, items: Iterable[ArticleDailyItem]
 ) -> int:
     """Insert or replace per-article daily views."""
-    fetched_at = utc_now()
-    rows = [(item.date, item.article, item.views, fetched_at) for item in items]
-    if rows:
-        connection.executemany("INSERT OR REPLACE INTO article_daily VALUES (?, ?, ?, ?)", rows)
-    return len(rows)
+    # One transaction per response: a crash cannot commit only part of a lookback.
+    batch = list(items)
+    if batch:
+        connection.execute(
+            "INSERT OR REPLACE INTO article_daily SELECT unnest(?), unnest(?), unnest(?), ?",
+            [
+                [a.date for a in batch],
+                [a.article for a in batch],
+                [a.views for a in batch],
+                utc_now(),
+            ],
+        )
+    return len(batch)
 
 
 def upsert_meta(connection: duckdb.DuckDBPyConnection, article: str, summary: Summary) -> None:

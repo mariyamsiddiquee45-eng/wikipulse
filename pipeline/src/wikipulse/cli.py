@@ -269,6 +269,25 @@ def label(
     typer.echo(f"Labeled {labeled}; skipped {skipped}. Total labels: {len(load_labels(path))}.")
 
 
+@app.command("label-site")
+def label_site(
+    port: Annotated[int, typer.Option(min=1024, max=65535)] = 8765,
+    labeler: Annotated[str, typer.Option(help="Name recorded in the CSV.")] = "local-reviewer",
+    file: Annotated[Path | None, typer.Option(help="Label CSV path.")] = None,
+) -> None:
+    """Review archived spikes in a local browser with keyboard shortcuts."""
+    from wikipulse.label_site import Review, serve
+
+    _configure_logging()
+    settings = Settings()
+    path = file or settings.data_dir.parent / "labels" / "labels.csv"
+    if not settings.db_path.is_file():
+        raise typer.BadParameter("No archive found. Run ingest, history and detect first.")
+    if not labeler.strip():
+        raise typer.BadParameter("Choose a non-empty reviewer name.")
+    serve(Review(settings.db_path, path, labeler.strip()), port)
+
+
 @app.command()
 def train(
     model: Annotated[str, typer.Option(help="logistic, lightgbm or both.")] = "both",
@@ -294,6 +313,28 @@ def train(
     )
     typer.echo(f"Model {report.model_path}")
     typer.echo(f"Report {report.report_path}")
+
+
+@app.command("train-local")
+def train_local_command() -> None:
+    """Train, evaluate, regroup and build the dashboard using only local observations."""
+    from wikipulse.local import train_local
+
+    _configure_logging()
+    settings = Settings()
+    try:
+        result = train_local(
+            settings,
+            settings.data_dir.parent / "labels" / "labels.csv",
+            settings.reports_dir / "label-research" / "ai-proposals.jsonl",
+        )
+    except (ClassifierError, ValueError, FileNotFoundError) as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(
+        f"Built {result['forecast_pages']} forecast pages and {result['events']} events "
+        f"in {result['elapsed_seconds']}s. Report: {settings.reports_dir / 'local.json'}"
+    )
 
 
 @app.command()

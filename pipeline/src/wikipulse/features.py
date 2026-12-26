@@ -2,8 +2,8 @@
 
 import hashlib
 import logging
-import math
 import statistics
+from bisect import bisect_left
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 BASELINE_DAYS = 28
 MIN_BASELINE_ROWS = 7
 PEAK_WINDOW_DAYS = 7
+RECURRENCE_DAYS = 70
 
 
 @dataclass(frozen=True)
@@ -88,11 +89,13 @@ def robust_z(views: float, baseline: list[float], weekday_factor: float = 1.0) -
 def weekday_factor(days: list[date], values: list[float], target: date) -> float:
     """Return the target weekday's median relative to the overall median, clamped."""
     same = [
-        value for day, value in zip(days, values, strict=True) if day.weekday() == target.weekday()
+        value
+        for day, value in zip(days, values, strict=True)
+        if day < target and day.weekday() == target.weekday()
     ]
     if len(same) < 2:
         return 1.0
-    base = statistics.median(values)
+    base = statistics.median(value for day, value in zip(days, values, strict=True) if day < target)
     if base <= 0:
         return 1.0
     return max(0.1, min(10.0, statistics.median(same) / base))
@@ -131,6 +134,49 @@ def peak_shape(
     return float(rise), time_to_peak, half_life
 
 
+def additional_views(views: int, baseline: float | None) -> float:
+    """Credit only observed views above a known historical baseline."""
+    return max(0.0, round(views - baseline, 3)) if baseline is not None else 0.0
+
+
+def periodic_peaks(days: list[date], views: list[float]) -> bool:
+    """Check the last three distinct bursts in a sorted series ending on the spike day."""
+    start = bisect_left(days, days[-1] - timedelta(days=RECURRENCE_DAYS))
+    if len(days) - start - 1 < MIN_BASELINE_ROWS:
+        return False
+
+    # Weekday adjustment would suppress precisely the weekly cycles we want to find.
+    base = max(1.0, statistics.median(views[start:-1]))
+    if views[-1] < 2 * base:
+        return False
+
+    peaks: list[int] = []
+    quiet = True
+    for index in range(start, len(days)):
+        value = views[index]
+        if value <= 1.5 * base:
+            quiet = True
+        elif value >= 2 * base:
+            if quiet:
+                peaks.append(index)
+                quiet = False
+            elif value > views[peaks[-1]]:
+                peaks[-1] = index
+
+    if len(peaks) < 3:
+        return False
+    first, second, third = peaks[-3:]
+    heights = (views[first], views[second], views[third])
+    if min(heights) * 4 < max(heights):
+        return False
+    gap_a = (days[second] - days[first]).days
+    gap_b = (days[third] - days[second]).days
+    return any(
+        low <= gap_a <= high and low <= gap_b <= high
+        for low, high in ((6, 8), (13, 15), (20, 22), (27, 32))
+    )
+
+
 def classify_shape(
     *,
     rise_days: float | None,
@@ -138,12 +184,13 @@ def classify_shape(
     peak_ratio: float,
     baseline: float,
     days_since_last_spike: int | None,
+    periodic: bool = False,
 ) -> str:
-    """Assign one of Flash, Slow burn, Recurring, Always-on by documented rules."""
+    """Assign a shape; last-spike distance alone cannot distinguish a continuing burst."""
+    if periodic:
+        return "Recurring"
     if baseline >= 5000 and peak_ratio < 2:
         return "Always-on"
-    if days_since_last_spike is not None and days_since_last_spike <= 30:
-        return "Recurring"
     if rise_days is not None and rise_days >= 3:
         return "Slow burn"
     if half_life_days is not None and half_life_days <= 2:
@@ -175,7 +222,7 @@ def compute_features(
     connection: duckdb.DuckDBPyConnection, settings: Settings, candidate: Candidate
 ) -> FeatureSet | None:
     """Compute features from stored history; returns None when history is insufficient."""
-    start = candidate.day - timedelta(days=settings.candidate_history_days)
+    start = candidate.day - timedelta(days=max(settings.candidate_history_days, RECURRENCE_DAYS))
     rows = connection.execute(
         """
         SELECT day, views FROM article_daily
@@ -249,8 +296,9 @@ def compute_features(
         peak_ratio=peak_ratio,
         baseline=baseline,
         days_since_last_spike=days_since,
+        periodic=periodic_peaks(days, views),
     )
-    score = z_score * math.log10(1 + views[-1])
+    score = additional_views(int(views[-1]), round(baseline, 3))
     detected = is_spike(z_score, int(views[-1]), settings)
 
     features: dict[str, float | int | str | bool | None] = {
@@ -287,7 +335,7 @@ def compute_features(
         rank_jump=rank_jump,
         days_since_last_spike=days_since,
         edit_surge=edit_surge,
-        score=round(score, 6),
+        score=score,
         spike_type=spike_type,
         is_spike=detected,
         features=features,

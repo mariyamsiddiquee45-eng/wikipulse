@@ -5,6 +5,7 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from functools import cache
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -16,6 +17,7 @@ from jsonschema.exceptions import ValidationError
 from wikipulse.config import Settings
 from wikipulse.filters import article_url, slugify
 from wikipulse.labels import load_labels
+from wikipulse.replay import Replay
 
 SCHEMA_VERSION = 1
 SCHEMA_DIR = Path(__file__).resolve().parents[3] / "schemas"
@@ -54,6 +56,9 @@ def export_all(
     connection: duckdb.DuckDBPyConnection,
     start: date | None = None,
     end: date | None = None,
+    *,
+    analysis: Replay | None = None,
+    evidence: dict[tuple[str, str], dict[str, str]] | None = None,
 ) -> ExportSummary:
     """Build the export in a staging directory, validate it, then publish it."""
     data_through = _data_through(connection)
@@ -63,7 +68,9 @@ def export_all(
         staging = Path(temporary) / "staging"
         previous = Path(temporary) / "previous"
         staging.mkdir()
-        records = _build(settings, connection, staging, summary, data_through, start, end)
+        records = _build(
+            settings, connection, staging, summary, data_through, start, end, analysis, evidence
+        )
         manifest = _manifest(settings, summary, records, data_through)
         _validate("manifest", manifest)
         _write_json(staging, "manifest.json", manifest)
@@ -86,6 +93,8 @@ def _build(
     data_through: date | None,
     start: date | None,
     end: date | None,
+    analysis: Replay | None,
+    evidence: dict[tuple[str, str], dict[str, str]] | None,
 ) -> list[FileRecord]:
     clauses = ["1 = 1"]
     params: list[Any] = []
@@ -130,12 +139,28 @@ def _build(
     spike_map = _spike_map(connection, selected_articles)
     last_days = _last_days(connection, selected_articles)
     exported_articles = []
+    alerts: dict[str, list[dict[str, Any]]] = {}
     for article in ordered_articles:
         document = _article_document(
             connection, article, slugs[article], meta, spike_map, data_through
         )
         if document is None:
             continue
+        if analysis is not None:
+            points = analysis.points.get(article, [])
+            document["forecast"] = points
+            counts = {row["d"]: row["v"] for row in document["history"]}
+            for point in points:
+                if point["surprise"]:
+                    alerts.setdefault(point["day"], []).append(
+                        {
+                            "title": document["title"],
+                            "slug": document["slug"],
+                            "views": counts[point["day"]],
+                            "expected": point["expected"],
+                            "upper": point["upper"],
+                        }
+                    )
         _validate("article", document)
         exported_articles.append(article)
         records.append(
@@ -165,6 +190,19 @@ def _build(
     for day in sorted(by_day):
         day_document = _day_document(day, by_day[day], meta, slugs)
         day_document["traffic"] = traffic.get(day, [])
+        if analysis is not None:
+            ranked = sorted(
+                alerts.get(day.isoformat(), []),
+                key=lambda item: item["views"] - item["expected"],
+                reverse=True,
+            )
+            day_document["surprises"] = ranked[:3]
+        if evidence:
+            for event in day_document["events"]:
+                for member in event["members"]:
+                    context = evidence.get((member["article"], day.isoformat()))
+                    if context:
+                        member["context"] = context
         _validate("day", day_document)
         record = _write_json(staging, f"days/{day.isoformat()}.json", day_document)
         if record.gzip_bytes > DAY_GZIP_LIMIT:
@@ -177,6 +215,10 @@ def _build(
     for prefix, payload in shards.items():
         _validate("search", payload)
         records.append(_write_json(staging, f"search/{prefix}.json", payload))
+
+    if analysis is not None:
+        _validate("models", analysis.report)
+        records.append(_write_json(staging, "models.json", analysis.report))
 
     methods = _methods_document(settings, data_through)
     _validate("methods", methods)
@@ -429,7 +471,7 @@ def _methods_document(settings: Settings, data_through: date | None) -> dict[str
         "The classifier pilot has few examples of recurring traffic and noise.",
         "Edit-surge data publishes about two months late, so recent spikes lack it.",
         "Half-life is unknown for spikes detected on their peak day.",
-        "Title overlap groups related spikes conservatively and can miss related articles.",
+        "Groupings use titles, summary terms and traffic patterns, not confirmed causes.",
         "Single-article events are not independently confirmed as real-world events.",
     ]
     result: dict[str, Any] = {
@@ -575,7 +617,10 @@ def _write_json(staging: Path, relative: str, document: dict[str, Any]) -> FileR
     path = staging / relative
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = (
-        json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"
+        json.dumps(
+            document, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+        )
+        + "\n"
     ).encode("utf-8")
     path.write_bytes(payload)
     return FileRecord(
@@ -586,10 +631,15 @@ def _write_json(staging: Path, relative: str, document: dict[str, Any]) -> FileR
     )
 
 
-def _validate(schema_name: str, document: dict[str, Any]) -> None:
+@cache
+def _validator(schema_name: str) -> Draft202012Validator:
     schema_path = SCHEMA_DIR / f"{schema_name}.schema.json"
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    return Draft202012Validator(schema)
+
+
+def _validate(schema_name: str, document: dict[str, Any]) -> None:
     try:
-        Draft202012Validator(schema).validate(document)
+        _validator(schema_name).validate(document)
     except ValidationError as exc:
         raise ExportError(f"{schema_name} validation failed: {exc.message}") from exc

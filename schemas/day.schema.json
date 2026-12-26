@@ -21,6 +21,21 @@
         "additionalProperties": false
       }
     },
+    "surprises": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["title", "slug", "views", "expected", "upper"],
+        "properties": {
+          "title": { "type": "string" },
+          "slug": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "views": { "type": "integer", "minimum": 0 },
+          "expected": { "type": "number", "minimum": 0 },
+          "upper": { "type": "number", "minimum": 0 }
+        },
+        "additionalProperties": false
+      }
+    },
     "events": {
       "type": "array",
       "items": {
@@ -56,6 +71,17 @@
                 "z_score": { "type": ["number", "null"] },
                 "class_probability": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
                 "type": { "enum": ["Flash", "Slow burn", "Recurring", "Always-on"] },
+                "context": {
+                  "type": "object",
+                  "required": ["trigger", "pattern", "reason", "url"],
+                  "properties": {
+                    "trigger": { "type": "string" },
+                    "pattern": { "type": "string" },
+                    "reason": { "type": "string" },
+                    "url": { "type": "string", "pattern": "^https://" }
+                  },
+                  "additionalProperties": false
+                },
                 "score": { "type": "number" }
               },
               "additionalProperties": false

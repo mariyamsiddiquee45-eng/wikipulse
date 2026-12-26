@@ -39,11 +39,21 @@ def _seed() -> duckdb.DuckDBPyConnection:
         connection.execute(
             """
             INSERT INTO spikes (
-                spike_id, day, article, views, score, spike_type, features, created_at
+                spike_id, day, article, views, baseline, score, spike_type, features, created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            [f"spike-{article}", day, article, 1000, score, "Flash", "{}", db.utc_now()],
+            [
+                f"spike-{article}",
+                day,
+                article,
+                1000,
+                1000 - score,
+                score,
+                "Flash",
+                "{}",
+                db.utc_now(),
+            ],
         )
         db.upsert_meta(
             connection,
