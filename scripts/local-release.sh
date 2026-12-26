@@ -4,7 +4,7 @@ set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 export WIKIPULSE_TEST_PORT="${WIKIPULSE_TEST_PORT:-4175}"
 if [[ ! -f .env ]]; then
-  export WIKIPULSE_CONTACT="${WIKIPULSE_CONTACT:-https://github.com/mariyamsiddiquee45-eng/wikipulse/issues}"
+  : "${WIKIPULSE_CONTACT:?Set your Wikimedia contact in .env or the environment}"
 fi
 
 uv sync --project pipeline --locked

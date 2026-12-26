@@ -1,0 +1,9 @@
+[Unit]
+Description=Check for new WikiPulse data and publish every two hours
+
+[Timer]
+OnCalendar=*-*-* 00/2:15:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
