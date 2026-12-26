@@ -71,7 +71,8 @@ def fit(
                 loss = nn.functional.smooth_l1_loss(
                     forward(history[batch]), target[batch], beta=0.04
                 )
-                loss.backward()  # type: ignore[no-untyped-call]
+                backward: Callable[[], None] = loss.backward
+                backward()
                 optimizer.step()
         modules.eval()
 
