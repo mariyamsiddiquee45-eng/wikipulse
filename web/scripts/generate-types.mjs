@@ -12,6 +12,7 @@ const names = {
   day: 'Day',
   manifest: 'Manifest',
   methods: 'Methods',
+  models: 'Models',
   search: 'SearchShard',
   status: 'Status',
 }

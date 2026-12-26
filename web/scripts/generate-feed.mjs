@@ -48,7 +48,7 @@ const lines = [
   '<?xml version="1.0" encoding="UTF-8"?>',
   '<rss version="2.0">',
   '  <channel>',
-  '    <title>WikiPulse</title>',
+  '    <title>d(wikipedia)/dt</title>',
   `    <link>${escape(origin)}</link>`,
   '    <description>Daily pageview spikes on English Wikipedia, grouped into events.</description>',
   '    <language>en</language>',

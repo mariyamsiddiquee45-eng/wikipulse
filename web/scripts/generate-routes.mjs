@@ -73,14 +73,14 @@ for (const day of manifest.days) {
   const document = JSON.parse(readFileSync(path, 'utf8'))
   writePage(
     `/d/${day}`,
-    `${dateLabel(day)} - WikiPulse`,
+    `${dateLabel(day)} · d(wikipedia)/dt`,
     `${document.events.length} Wikipedia pageview spike events on ${dateLabel(day)} UTC.`,
   )
   routes += 1
   for (const event of document.events) {
     writePage(
       `/e/${event.id}`,
-      `${event.label} - WikiPulse`,
+      `${event.label} · d(wikipedia)/dt`,
       `${event.members.length} Wikipedia articles spiked together on ${dateLabel(day)}.`,
     )
     routes += 1
@@ -99,7 +99,7 @@ for (const record of manifest.files) {
   const article = JSON.parse(readFileSync(join(data, record.path), 'utf8'))
   writePage(
     `/a/${article.slug}`,
-    `${article.title} - WikiPulse`,
+    `${article.title} · d(wikipedia)/dt`,
     article.description ??
       `${article.title}: Wikipedia pageview history, spikes, and recent traffic.`,
   )
@@ -107,17 +107,38 @@ for (const record of manifest.files) {
   routes += 1
 }
 
-writePage('/archive', 'Archive - WikiPulse', 'Every published day of Wikipedia pageview spikes.')
-writePage('/methods', 'Methods - WikiPulse', 'How WikiPulse detects and evaluates pageview spikes.')
-writePage('/status', 'Status - WikiPulse', 'Publication status and data coverage.')
-writePage('/about', 'About - WikiPulse', 'About the WikiPulse archive.')
-writePage('/privacy', 'Privacy - WikiPulse', 'Privacy policy for WikiPulse.')
-writePage('/search', 'Search - WikiPulse', 'Search the WikiPulse article archive.')
-routes += 6
+writePage(
+  '/status',
+  'Data status · d(wikipedia)/dt',
+  'See collection dates, gaps and archive coverage.',
+)
+routes += 1
+writePage('/compare', 'Compare pages · d(wikipedia)/dt', 'Compare changes in daily readership.')
+routes += 1
+writePage(
+  '/history',
+  'Historical rankings · d(wikipedia)/dt',
+  'Browse daily English Wikipedia rankings, from desktop traffic to all-access pageviews.',
+)
+routes += 1
+if (existsSync(join(data, 'pulse/index.json'))) {
+  writePage(
+    '/accuracy',
+    'Forecast accuracy · d(wikipedia)/dt',
+    'Inspect original predictions, measured errors, breakout misses and historical benchmarks.',
+  )
+  routes += 1
+  writePage(
+    '/pulse',
+    'Watchlist · d(wikipedia)/dt',
+    'Follow emerging Wikipedia stories and compare dated forecasts with recorded views.',
+  )
+  routes += 1
+}
 
 writeFileSync(
   join(dist, '404.html'),
-  buildPage('/404', 'Page not found - WikiPulse', 'This page does not exist.'),
+  buildPage('/404', 'Edition not found · d(wikipedia)/dt', 'This page does not exist.'),
   'utf8',
 )
 

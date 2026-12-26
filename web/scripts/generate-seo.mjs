@@ -23,7 +23,9 @@ if (!existsSync(manifestPath)) {
   process.exit(0)
 }
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-const urls = ['/', '/archive', '/methods', '/status', '/about', '/privacy']
+const urls = ['/', '/status']
+if (existsSync(resolve(exportDir, 'timeline/index.json'))) urls.push('/history')
+if (existsSync(resolve(exportDir, 'pulse/index.json'))) urls.push('/pulse', '/accuracy')
 for (const day of manifest.days) {
   urls.push(`/d/${day}`)
   const dayPath = resolve(exportDir, 'days', `${day}.json`)

@@ -37,7 +37,7 @@ if (requireExport) {
   const files = new Set()
   for (const record of manifest.files) {
     if (
-      !/^(?:status|methods|days\/\d{4}-\d{2}-\d{2}|articles\/[a-z0-9-]{1,2}\/[a-z0-9-]+|search\/[a-z0-9-]{1,2})\.json$/.test(
+      !/^(?:status|methods|models|days\/\d{4}-\d{2}-\d{2}|articles\/[a-z0-9-]{1,2}\/[a-z0-9-]+|search\/[a-z0-9-]{1,2})\.json$/.test(
         record.path,
       ) ||
       files.has(record.path)
@@ -79,10 +79,13 @@ if (requireExport) {
       'No data/export found. Run the pipeline or set WIKIPULSE_USE_FIXTURES=1 for fixture data.',
     )
   }
-  const source = hasExport ? exportSource : fixtureSource
+  const source = useFixtures ? fixtureSource : exportSource
   rmSync(target, { recursive: true, force: true })
-  cpSync(source, target, { recursive: true })
-  if (!hasExport) {
+  cpSync(source, target, {
+    recursive: true,
+    filter: (path) => path !== join(source, 'timeline'),
+  })
+  if (useFixtures) {
     console.warn('Using committed test fixtures.')
   } else {
     console.log(`Copied export data to ${target}`)

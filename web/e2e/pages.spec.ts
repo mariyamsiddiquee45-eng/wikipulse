@@ -1,125 +1,202 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
-test.describe('public pages', () => {
-  test('home shows the latest day and sortable rankings', async ({ page }) => {
-    await page.goto('/')
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Wikipedia pageview spikes')
-    await expect(page.getByRole('region', { name: /Events on/ })).toBeVisible()
-    await expect(page.locator('.event-item').first()).toBeVisible()
-    await expect(page.getByRole('table')).toBeVisible()
-    await page.getByLabel('Rank by').selectOption('score')
-    await expect(page.getByRole('columnheader', { name: 'Spike score' })).toHaveAttribute(
-      'aria-sort',
-      'descending',
+async function openComparableEdition(page: Page, count: number) {
+  await page.goto('/')
+  const rows = page.locator('li .entryTitle b')
+  await expect(page.locator('.caption strong').first()).toBeVisible()
+  const latest = await page.evaluate(() => window.__EDITION__!.editions.at(-1)!.count)
+  if (latest < 2) {
+    await expect(page.getByRole('link', { name: /compare top two/i })).toHaveCount(0)
+    if (latest === 1) await expect(page.locator('.caption strong').first()).toHaveText(/· 1 page$/)
+  }
+  if (latest < count) {
+    // A real edition may contain just one mover. Exercise comparison on a populated date.
+    const index = await page.evaluate(
+      (min) => window.__EDITION__!.editions.findLastIndex((day) => day.count >= min),
+      count,
     )
-    await expect(page.locator('.event-item').first().getByRole('link')).toHaveAttribute(
-      'href',
-      /^\/e\//,
-    )
-  })
+    expect(index).toBeGreaterThanOrEqual(0)
+    await page.getByLabel('Choose archive day').selectOption(String(index))
+  }
+  await expect(rows.nth(count - 1)).toBeVisible()
+}
 
-  test('event, article and day pages link to each other', async ({ page }) => {
-    await page.goto('/')
-    await page.locator('.event-item').first().getByRole('link').click()
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    await expect(page.getByText('Text from')).toBeVisible()
-    await page.getByRole('link', { name: 'View history' }).first().click()
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    await expect(page.locator('svg.chart')).toBeVisible()
-    await expect(page.getByText('Spike days')).toBeVisible()
-    await page.getByLabel('Period').selectOption('30')
-    await page.getByText('Daily values').click()
-    await expect(page.getByRole('columnheader', { name: 'Weekday median' })).toBeVisible()
-    const downloadPromise = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Download CSV' }).click()
-    const download = await downloadPromise
-    expect(download.suggestedFilename()).toMatch(/pageviews\.csv$/)
-  })
+async function accessible(page: Page) {
+  const results = await new AxeBuilder({ page }).analyze()
+  expect(
+    results.violations.map((v) => [v.id, v.nodes.map((n) => [n.target, n.failureSummary])]),
+  ).toEqual([])
+}
 
-  test('archive lists published days', async ({ page }) => {
-    await page.goto('/archive')
-    await expect(page.getByRole('heading', { level: 1, name: 'Archive' })).toBeVisible()
-    await expect(page.locator('.archive-list a').first()).toBeVisible()
-  })
-
-  test('status page reports archive coverage and warnings', async ({ page }) => {
-    await page.goto('/status')
-    await expect(page.getByRole('heading', { name: 'Status' })).toBeVisible()
-    await expect(page.getByText('Test fixture data.')).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Archive' })).toBeVisible()
-  })
-
-  test('feed is published', async ({ request }) => {
-    const response = await request.get('/feed.xml')
-    expect(response.ok()).toBeTruthy()
-    expect(await response.text()).toContain('<rss version="2.0">')
-  })
-
-  test('search finds an indexed article', async ({ page }) => {
-    await page.goto('/search?q=moon')
-    await expect(page.getByRole('heading', { name: 'Search articles' })).toBeVisible()
-    await expect(page.getByRole('link', { name: /Moon/i }).first()).toBeVisible()
-  })
-
-  test('methods page states the detector and limitations', async ({ page }) => {
-    await page.goto('/methods')
-    await expect(page.getByRole('heading', { name: 'Methods' })).toBeVisible()
-    await expect(page.getByText('robust z-score')).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Limitations' })).toBeVisible()
-  })
-
-  test('missing day and unknown routes are explained', async ({ page }) => {
-    await page.goto('/d/1999-01-01')
-    await expect(page.getByText('No data file for 1 January 1999')).toBeVisible()
-    await page.goto('/this/does/not/exist')
-    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
-  })
-
-  test('uses a light theme with a dark OS preference and saved setting', async ({ page }) => {
-    await page.emulateMedia({ colorScheme: 'dark' })
-    await page.addInitScript(() => localStorage.setItem('wikipulse-theme', 'dark'))
-    await page.goto('/')
-    await expect(page.locator('html')).toHaveCSS('color-scheme', 'light')
-    await expect(page.getByRole('button', { name: /Switch to .* theme/ })).toHaveCount(0)
-  })
-
-  test('data failure shows a retry state', async ({ page }) => {
-    await page.route('**/data/manifest.json', (route) => route.abort())
-    await page.goto('/')
-    await expect(page.getByText('Could not load this page')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
-  })
-
-  test('home page has no serious axe violations', async ({ page }) => {
-    await page.goto('/')
-    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
-    expect(
-      results.violations.filter(
-        (violation) => violation.impact === 'serious' || violation.impact === 'critical',
-      ),
-    ).toEqual([])
-  })
-
-  test('privacy page makes the storage promise', async ({ page }) => {
-    await page.goto('/privacy')
-    await expect(page.getByText('No cookies.')).toBeVisible()
-    await expect(page.getByText('no stored user input', { exact: false })).toBeVisible()
-  })
+test('axe: front page, story, article and comparison', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.headline')).toBeVisible()
+  await accessible(page)
+  await page.getByRole('link', { name: /explore the story/i }).click()
+  await expect(page.getByRole('heading', { name: 'How it built up' })).toBeVisible()
+  await accessible(page)
+  await page.getByRole('link', { name: /open full history/i }).click()
+  await expect(page.getByText('Days that stood out')).toBeVisible()
+  await accessible(page)
+  await openComparableEdition(page, 2)
+  await page.getByRole('link', { name: /compare top two/i }).click()
+  await expect(page.getByText('Compare attention')).toBeVisible()
+  await accessible(page)
 })
 
-test.describe('keyboard and motion', () => {
-  test('keyboard focus reaches the skip link', async ({ page }) => {
-    await page.goto('/')
-    await page.getByRole('link', { name: 'Skip to content' }).focus()
-    await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused()
-    await page.keyboard.press('Enter')
-    await expect(page).toHaveURL(/#main-content$/)
-  })
+test('rank, narrow by subject and open the right story after reload', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Rank by').selectOption('views')
+  const counts = await page.locator('.entry .views').allTextContents()
+  const views = counts.map((c) => Number(c.replaceAll(',', '')))
+  expect(views).toEqual([...views].sort((a, b) => b - a))
+  const filter = page.locator('.filters button').nth(1)
+  const chosen = (await filter.innerText()).replace(/\s*\d+$/, '').trim()
+  await filter.click()
+  await expect(filter).toHaveAttribute('aria-pressed', 'true')
+  await page.reload()
+  await expect(page.locator('li .entryTitle small').first()).toContainText(chosen)
+  const top = page.locator('li .entry').first()
+  const name = await top.locator('b').innerText()
+  await top.click()
+  await page.reload()
+  await expect(page.locator('h1')).toHaveText(name)
+  await expect(page.locator('.bars svg')).toHaveCount(28)
+})
 
-  test('reduced motion still renders the day', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.goto('/')
-    await expect(page.locator('.event-item').first()).toBeVisible()
-  })
+test('keyboard search selects the exact title and date inspection uses real counts', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const title = await page.locator('.entryTitle b').first().innerText()
+  await page.keyboard.press('/')
+  const box = page.getByRole('combobox', { name: 'Search article titles' })
+  await box.fill('zzzznotinthedictionary')
+  await expect(page.getByText('No matching pages in this archive.')).toBeVisible()
+  await box.fill(title)
+  await expect(page.getByRole('listbox').getByRole('option').first()).toContainText(title)
+  await box.press('Enter')
+  await expect(page.locator('h1')).toHaveText(title)
+  await page.getByRole('button', { name: '7D' }).click()
+  const slider = page.getByRole('slider', { name: 'Inspect date' })
+  await slider.press('Home')
+  await page.getByText('Daily counts', { exact: true }).click()
+  const value = await page.locator('.plot tbody tr').first().locator('td').innerText()
+  await expect(page.locator('.readouts strong')).toHaveText(value === '—' ? 'No count' : value)
+  await page.getByRole('button', { name: /compare with/i }).click()
+  await expect(box).toBeFocused()
+  await box.press('Escape')
+  await expect(box).not.toBeVisible()
+  await page.locator('.related').first().click()
+  await expect(page.locator('.story h1')).toHaveText(title)
+})
+
+test('compare selected pages on a common window; remove one and navigate back', async ({
+  page,
+}) => {
+  await openComparableEdition(page, 2)
+  const top = (await page.locator('li .entryTitle b').allTextContents()).slice(0, 2)
+  await page.getByRole('link', { name: /compare top two/i }).click()
+  await expect(page.locator('.readouts .pair a:first-child')).toHaveText(top)
+  await page.getByRole('checkbox').check()
+  await expect(page.locator('.axis')).toContainText('100%')
+  await page.getByRole('button', { name: 'All', exact: true }).click()
+  await page.getByRole('link', { name: `Remove ${top[0]}`, exact: true }).click()
+  await expect(page.locator('h1')).toHaveText(top[1])
+  await page.goBack()
+  await expect(page.locator('.readouts strong')).toHaveCount(2)
+})
+
+test('archive travel, replay and retry a failed edition', async ({ page, request }) => {
+  const { days } = await (await request.get('/data/manifest.json')).json()
+  await page.goto('/')
+  await expect(page.getByLabel('Next day')).toBeDisabled()
+  if (days.length === 1) {
+    await expect(page.getByLabel('Previous day')).toBeDisabled()
+    return
+  }
+  await page.route('**/editions/*.json', (route) => route.abort(), { times: 1 })
+  await page.getByLabel('Previous day').click()
+  await expect(page).toHaveURL(new RegExp(days.at(-2)))
+  await page.getByRole('button', { name: /retry/i }).click()
+  await expect(page.locator('.ledger')).toBeVisible()
+  await page.getByLabel('Choose archive day').selectOption('0')
+  await expect(page.getByLabel('Previous day')).toBeDisabled()
+  await page.getByRole('button', { name: /replay/i }).click()
+  await expect(page).toHaveURL(new RegExp(days[1]))
+  if (days.length > 2) await page.getByRole('button', { name: /pause/i }).click()
+})
+
+test('replay keeps the board mounted and scroll stable while paused or loading', async ({
+  page,
+  request,
+}) => {
+  const { days } = await (await request.get('/data/manifest.json')).json()
+  test.skip(days.length < 3, 'Needs at least three editions')
+  await page.goto('/')
+  const board = await page.locator('.ledger').elementHandle()
+  const control = page.getByRole('button', { name: 'Replay', exact: true })
+  await page.mouse.wheel(0, 65)
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(20)
+  const y = await page.evaluate(() => scrollY)
+  await control.click()
+  await page.getByRole('button', { name: 'Pause', exact: true }).click()
+  await expect(page).toHaveURL(new RegExp(days[0]))
+  await expect(page.getByRole('status')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible()
+  expect(await board!.evaluate((node) => node.isConnected)).toBe(true)
+  expect(await page.evaluate(() => scrollY)).toBe(y)
+  await page.getByRole('button', { name: /Playback speed/ }).click()
+  await page.getByRole('button', { name: 'Resume' }).click()
+  await expect(page).toHaveURL(new RegExp(days[1]))
+  await page.getByRole('button', { name: 'Pause', exact: true }).click()
+  expect(await board!.evaluate((node) => node.isConnected)).toBe(true)
+  await page.getByLabel('Surprise me with a different edition').click()
+  await expect(page).not.toHaveURL(new RegExp(days[1]))
+})
+
+test('AMOLED and white choices survive reload and respect reduced motion', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+  await page.goto('/')
+  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(0, 0, 0)')
+  await expect(page.locator('.spot-art')).toHaveCSS('animation-name', 'none')
+  await page.getByLabel('Switch to light theme').click()
+  await page.reload()
+  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  await page.getByLabel('Switch to dark theme').click()
+  await page.getByRole('link', { name: /Historical rankings/ }).click()
+  await expect(page.locator('h1')).toContainText('Historical rankings')
+  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(0, 0, 0)')
+  await page.goto('/')
+  await expect(page.locator('.headline')).toBeVisible()
+  await accessible(page)
+})
+
+test('invalid pages offer a recovery path', async ({ page }) => {
+  await page.goto('/d/2001-01-01')
+  await expect(page.locator('h1')).toHaveText('Not in this archive')
+  await page.goto('/a/nonexistent-test-page')
+  await expect(page.getByText('Page unavailable')).toBeVisible()
+  await page.getByText('Back to the archive').click()
+  await expect(page.locator('.headline')).toBeVisible()
+})
+
+test('a third page can be added, shared and removed', async ({ page, request }) => {
+  const catalog: string[][] = await (await request.get('/data/index.json')).json()
+  test.skip(catalog.length < 3, 'Needs three distinct articles')
+  await openComparableEdition(page, 3)
+  const firstThree = (await page.locator('li .entryTitle b').allTextContents()).slice(0, 3)
+  await page.getByRole('link', { name: /compare top two/i }).click()
+  await page.getByRole('button', { name: /third page/i }).click()
+  const box = page.getByRole('combobox', { name: 'Search article titles' })
+  await box.fill(firstThree[2])
+  await page.getByRole('listbox').getByRole('option').first().click()
+  await page.reload()
+  await expect(page.locator('.readouts .pair a:first-child')).toHaveText(firstThree)
+  await page.getByRole('link', { name: `Remove ${firstThree[1]}`, exact: true }).click()
+  await expect(page.locator('.readouts .pair a:first-child')).toHaveText([
+    firstThree[0],
+    firstThree[2],
+  ])
 })

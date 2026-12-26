@@ -10,7 +10,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text'],
-      include: ['src/lib/**/*.ts', 'src/data/**/*.ts'],
+      include: ['src/edition.ts', 'src/data/**/*.ts'],
       thresholds: {
         lines: 80,
         functions: 80,

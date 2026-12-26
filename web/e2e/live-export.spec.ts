@@ -20,15 +20,15 @@ test('live export matches the archive controls and daily view', async ({ page, r
   const day = (await dailyResponse.json()) as Day
 
   await page.goto(`/d/${dataThrough}`)
-  await expect(page.getByLabel(/Archive/)).toHaveValue(dataThrough)
-  await expect(page.getByLabel(/Archive/).locator('option')).toHaveCount(manifest.days.length)
-  if (day.events.length) {
-    const rank = page.getByRole('region', { name: 'Event rankings' })
-    await expect(rank.locator('.event-item')).toHaveCount(day.events.length)
-  }
-  if (day.traffic?.length) {
-    const traffic = page.getByRole('region', { name: 'Article traffic' })
-    await expect(traffic.getByRole('listitem')).toHaveCount(day.traffic.length)
-    await expect(traffic.getByRole('link').first()).toHaveText(day.traffic[0].title)
+  const archive = page.getByLabel('Choose archive day')
+  await expect(archive).toHaveValue(String(manifest.days.indexOf(dataThrough)))
+  await expect(archive.locator('option')).toHaveCount(manifest.days.length)
+  const members = day.events.flatMap((e) => e.members)
+  const ranked = page.getByRole('region', { name: 'Daily movers' })
+  await expect(ranked.locator('sup')).toHaveText(String(members.length))
+  if (members.length) {
+    const excess = (m: (typeof members)[number]) => Math.max(0, m.views - (m.baseline ?? m.views))
+    members.sort((a, b) => excess(b) - excess(a) || b.views - a.views)
+    await expect(ranked.locator('li b').first()).toHaveText(members[0].title)
   }
 })
