@@ -16,7 +16,22 @@ the spike.
 If you cannot decide, press `s` to skip. A skipped spike stays unlabeled and can appear in a
 later session.
 
-## Session
+## Local browser review
+
+From the repository root, run `uv run --project pipeline wikipulse label-site` and open
+`http://127.0.0.1:8765/`. The site reads the local DuckDB archive, not the public demo.
+Use `--labeler your-name` to change the default `local-reviewer` attribution.
+
+Press **E** for event, **R** for recurring or **N** for noise. Each saves immediately
+to `labels/labels.csv` and advances. **S** sets a card aside without saving a label.
+**Z** undoes the last choice in this session. **?** opens the guide. In the optional
+note field, press Escape to return to the shortcuts. Never label an uncertain case
+as noise just because you could not confirm a cause.
+
+Closing the tab and returning keeps the queue. Restarting the server rebuilds it from
+unlabeled spikes, including skips. Don't run another label writer at the same time.
+
+## Terminal session
 
 Run from the repository root in PowerShell.
 

@@ -1,107 +1,91 @@
-# WikiPulse
+# WikiPulse · d(wikipedia)/dt
 
-Daily English Wikipedia pageview spikes, grouped by related articles.
+WikiPulse tracks changes in English Wikipedia traffic. The reader ranks articles by excess views, compares up to three histories and shows how dated forecasts turned out. A Python batch job publishes a static React site. Readers need no account, API key or database connection.
 
-A Python pipeline collects Wikimedia pageviews and publishes a daily archive to a CDN.
-The public dashboard provides ranked spikes, daily history, and an explanation of the
-measurements. It requires no account and uses no cookies or analytics.
+Fork of [mariyamsiddiquee45-eng/wikipulse](https://github.com/mariyamsiddiquee45-eng/wikipulse). Independent of Wikimedia and Wikipedia.
 
-Not affiliated with Wikipedia or the Wikimedia Foundation.
+## Forecast performance
 
-## Status
+Mean absolute error in daily views, rounded to one decimal. Lower is better. Each row uses the same observed targets for every model. The [benchmark](pipeline/src/wikipulse/challengers.py) gives each model 192 observations per article and scores 36 articles per cutoff across three horizons.
 
-The repository ships committed fixtures only; generated archives are not committed. A local
-production-style build uses real Wikimedia data through `scripts/backfill-local.sh`, which
-publishes coverage gaps, partial candidate caps, and non-blocking source failures in
-`status.json`. The event classifier remains experimental. The forecast benchmark reports
-comparisons against simple baselines from a date-held-out test period.
+| Retrospective sample | Cutoffs | Scored counts | Copy last | Weekly ETS | N-HiTS | Chronos-Bolt tiny | TimesFM 2.5 200M | WikiPulse |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Wikimedia user traffic, Nov–Dec 2026 | 2 | 216 | 1,260.7 | 1,081.7 | 1,143.4 | 971.6 | 961.2 | **910.5** |
+| Monash all agents, 2016–17 | 6 | 648 | 1,823.6 | 1,395.3 | 1,509.1 | 1,345.4 | **1,297.3** | 1,347.0 |
 
-## Layout
+These samples informed development. They are not independent tests or evidence of future accuracy. The newer sample has only two cutoffs. In a [separate 640-article trial](pipeline/src/wikipulse/pulse_trial.py), the one-day model scored 618.7 MAE on 8,953 observed counts; its nominal 80% ranges covered 80.8%. None of these metrics measure breakout detection.
 
-```
-pipeline/   Python package (src/wikipulse) and tests
-web/        Vite, React, TypeScript app, unit, browser and visual tests
-labels/     labels.csv, the only committed data
-docs/       architecture, methods, runbook, data contract, sources
-schemas/    JSON Schemas, the source of truth for exported data
-scripts/    repository helpers
-docker/     pipeline and preview images
-data/       generated, gitignored
-```
+The watchlist forecasts counts 1, 3 and 7 days after issue using observations through the previous UTC day. Two LightGBM models estimate changes from the recent median and the latest count. Recent observed errors determine their weights. A separate ranker can decline to recommend any breakouts. `/accuracy` separates advance issues from historical replays and shows misses as well as hits.
 
-## Quickstart
+## Run the reader locally
 
-Requirements: Python 3.12 with uv, Node.js 24 with npm.
+Use Node.js 24 and npm. The fixture build needs neither a Wikimedia contact nor a Python environment. It demonstrates the interface, not a live archive.
 
 ```sh
-cp .env.example .env
-# set WIKIPULSE_CONTACT to a real address
-
-uv sync --project pipeline
+git clone https://github.com/whomeNOme/wikipulse.git
+cd wikipulse
 npm ci --prefix web
-
-# build the demo window (see docs/runbook.md for the full five years)
-uv run --project pipeline wikipulse ingest --start 2026-11-18 --end 2026-11-25 --no-require-edits
-uv run --project pipeline wikipulse history --start 2026-11-23 --end 2026-11-25 --lookback 120
-uv run --project pipeline wikipulse detect --start 2026-11-23 --end 2026-11-25
-uv run --project pipeline wikipulse cluster --start 2026-11-23 --end 2026-11-25
-uv run --project pipeline wikipulse export
-
-npm run dev --prefix web
+WIKIPULSE_USE_FIXTURES=1 npm run build --prefix web
+npm run preview --prefix web -- --host 127.0.0.1 --port 4173 --strictPort
 ```
 
-Local builds use test fixtures when an export is unavailable. The production publication
-command requires a fresh, validated Wikimedia export.
+Open [localhost:4173](http://127.0.0.1:4173/). The preview server is for local use only.
 
-## Checks
+## Self-host with real data
+
+Use an unprivileged Linux account, persistent storage, Python 3.12, `uv`, Node.js 24, npm, Bash and `flock`. Run from the repository root. Install the web dependencies as above. Do not enable fixture mode for publication.
 
 ```sh
-cd pipeline
-uv run ruff check .
-uv run ruff format --check .
-uv run mypy
-uv run pytest
-uv run pip-audit --skip-editable
-
-cd ../web
-npm run check
-npx playwright test
-
-# Without a real export, build the committed fixtures explicitly.
-WIKIPULSE_USE_FIXTURES=1 npm run check
-npx lhci autorun
+uv sync --project pipeline --locked
+umask 077
+cp -n .env.example .env
 ```
 
-Lighthouse on the built home page: performance 1.0, accessibility 1.0, LCP about 250 ms,
-CLS 0, about 154 KB of script transferred.
-
-## Data and attribution
-
-Pageview and edit data come from the Wikimedia Analytics API and are CC0. Article extracts
-come from Wikipedia and are CC BY-SA 4.0; the site attributes and links them. No Wikipedia
-logos, marks, or article images are used.
-
-See `docs/data-sources.md` for the verified endpoints and response shapes, and
-`docs/methods.md` for what is measured and what is still missing.
-
-## Deployment
-
-Direct upload to Cloudflare Pages. See `docs/runbook.md`.
+Set `WIKIPULSE_CONTACT` in `.env` to your own contact address. Export the public origin and an absolute release directory outside the checkout. Replace the example values. The publishing account must own the release directory; the HTTP server needs traversal permission on its parents.
 
 ```sh
-WIKIPULSE_PAGES_PROJECT=wikipulse scripts/publish-daily.sh
+export WIKIPULSE_SITE_URL=https://wiki.example.org
+export WIKIPULSE_RELEASE_DIR=/srv/wikipulse-site
+install -d -m 0755 "$WIKIPULSE_RELEASE_DIR" "$WIKIPULSE_RELEASE_DIR/releases"
+scripts/publish-daily.sh --self-hosted
+pipeline/.venv/bin/python -m wikipulse.releases audit "$WIKIPULSE_RELEASE_DIR"
 ```
 
-## Containers
+The first collection downloads article histories and may take hours. If yesterday's ranking is unavailable, retry later. The publisher validates the build before switching `current`. Serve **only** `$WIKIPULSE_RELEASE_DIR/current` over HTTPS. Keep `.env`, `data/`, backups and release metadata private. Use an SPA fallback for routes, return 404 for missing data files and revalidate JSON. See the [Nginx example](docker/nginx.conf) for routing and security headers; change its document root and cache policy for your host.
+
+For automatic checks every two hours, configure the same origin and paths in the service environment. Review the [service](scripts/wikipulse.service) and [timer](scripts/wikipulse.timer) before installing. The [operations runbook](docs/runbook.md#daily-watchlists) covers history backfills, monitoring, encrypted backups, recovery and rollback. Never overwrite an issued forecast to reflect a newer model.
+
+## Reproduce the comparisons
+
+The optional CPU benchmark downloads datasets and model weights. Use a separate workspace so the fixed benchmark roster cannot affect live collection. Set a Wikimedia contact in `.env` first. The [roster](notebooks/forward-cohort.json) contains only public article titles and sampling groups, not outcomes.
 
 ```sh
-docker compose build
-docker compose run --rm pipeline run-daily
-docker compose up preview
+uv sync --project pipeline --locked --extra lab --extra benchmark
+export WIKIPULSE_DATA_DIR="$(mktemp -d)"
+mkdir -p "$WIKIPULSE_DATA_DIR/lab"
+cp notebooks/forward-cohort.json "$WIKIPULSE_DATA_DIR/lab/"
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=2
+for task in panel forward challengers pulse_trial; do
+  pipeline/.venv/bin/python -m "wikipulse.$task" || exit 1
+done
+printf 'Reports: %s/reports\n' "$WIKIPULSE_DATA_DIR"
+unset WIKIPULSE_DATA_DIR
 ```
 
-The pipeline image uses a pinned base image and a non-root user.
+`challengers.json` records inputs, versions, per-horizon errors, rosters and traffic groups. `pulse-trial.json` records the longer-history trial. Upstream revisions and library versions can change results. See [methods](docs/methods.md) for selection and calibration limits.
 
-## License
+## Development
 
-No license is granted for this repository. Third-party content keeps its own terms.
+```sh
+(cd pipeline && uv run --locked ruff check . && uv run --locked ruff format --check . && uv run --locked mypy && uv run --locked pytest)
+WIKIPULSE_USE_FIXTURES=1 npm run check --prefix web
+(cd web && npx playwright install chromium && npm run test:e2e:chromium)
+```
+
+[Architecture](docs/architecture.md) · [Export contract](docs/data-contract.md) · [Labeling](docs/labeling.md) · [Notebooks](notebooks/) · [Data sources](docs/data-sources.md)
+
+## Attribution and rights
+
+Wikimedia analytics and Wikidata are CC0. Wikipedia extracts retain CC BY-SA 4.0 with source links. The historical sample uses [Godahewa et al., Monash Wikipedia Daily](https://doi.org/10.5281/zenodo.4656080) under CC BY 4.0, filtered to English articles, matched to [title identifiers](https://huggingface.co/datasets/mitansh77/web-traffic-time-series-forecasting) and converted to long format with missing cells omitted.
+
+The upstream repository grants no software license. This fork preserves that status. Public visibility is not a general license to reuse or redistribute the code. Obtain permission from the rights holders for uses not otherwise authorized.

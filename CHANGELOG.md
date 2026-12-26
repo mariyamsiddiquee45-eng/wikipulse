@@ -3,9 +3,31 @@
 All notable changes to WikiPulse. Generated from conventional commits with git-cliff.
 ## [Unreleased]
 
-- Add a status page with archive coverage and publication warnings.
-- Add an RSS feed, per-day and per-article CSV downloads, and prerendered route metadata.
-- Add routes for archive browsing and structured data for article and event pages.
+- Check edition freshness and missing archive dates at `/status`. Follow live
+  model comparisons separately from retrospective tests at `/accuracy`.
+- Run independent local checks, historical downloads, encrypted backups and
+  weekly benchmarks. Restore prior releases or package a website without uploading it.
+
+- Inspect the original dated forecasts, skipped days, breakout misses and model
+  comparisons on the Forecast accuracy page.
+- Use longer seasonal histories, activity in other languages, current events and
+  upcoming fixtures and releases. The watchlist can now decline to recommend a page.
+
+- Pause and resume playback, change speed, discover a random date and choose a
+  white or AMOLED-black reader with original illustrated topics.
+- Check daily data every two hours, resume historical downloads and browse
+  separate desktop and all-access rankings with explicit coverage and gaps.
+- Compare advance forecast errors with copying the last count. Exclude test
+  dates before page selection from new watchlist replays.
+- Follow a dated watchlist, compare one-, three- and seven-day outlooks with real
+  counts, and explore possible news, connected pages and other language editions.
+- Keep advance picks separate from replays and show the hits, misses and delayed counts.
+- Browse d(wikipedia)/dt by topic or date, replay the archive, inspect a story’s
+  possible sources and compare up to three histories, including gaps.
+- Explore later counts and expected ranges for the local follow-up sample.
+- Compare forecasts, alerts and article classifiers offline without changing labels.
+- Rank by excess views and distinguish continued interest from repeated traffic peaks.
+- Review real Wikipedia spikes in a local labeling site with keyboard choices, notes and undo.
 - Add a 404 page and canonical and social metadata for archive routes.
 - Fetch candidate history and article summaries with bounded concurrency.
 - Make inline links distinguishable without relying on color.

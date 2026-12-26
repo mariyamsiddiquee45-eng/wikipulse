@@ -9,6 +9,7 @@ are validated against them before the published directory is replaced.
 manifest.json                   archive index and file hashes
 status.json                      last run, health, warnings
 methods.json                     detector, classifier and limitations
+models.json                      optional local replay and classification test results
 days/YYYY-MM-DD.json             one published day
 articles/<shard>/<slug>.json     history for every exported article
 search/<prefix>.json             search index shard
@@ -34,12 +35,16 @@ A day with completed processing and zero spikes has an empty event list. Each ev
 score, spike type, member articles and a short attributed extract. Members carry views,
 baseline, z-score, class probability and spike type. Day files must stay under 150 KB
 gzipped; the export fails otherwise.
+Local replay adds optional `surprises` for above-range articles and sourced `context`
+on qualifying members. Context is provisional, not a model prediction.
 
 ### Article file
 
 Compact daily history (`d`, `v`, `s` where `s` marks a spike day), spike records, title,
 description, plain-text extract, source URL and first/last day. Article files are capped at
 12,000 by highest spike score to stay under the Cloudflare Pages free file limit.
+Optional `forecast` points include the UTC day, median forecast, lower and upper bounds,
+an above-range flag and signed contributions to predicted log change on flagged dates.
 
 ### Search shard
 

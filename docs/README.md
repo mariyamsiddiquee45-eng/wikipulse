@@ -1,5 +1,6 @@
 # Docs index
 
+- [WikiPulse in plain English](guide.html): open in a browser for a worked example, LightGBM basics and a dated snapshot of the local results.
 - `data-sources.md`: verified Wikimedia endpoints, response shapes, limits, licensing.
 - `architecture.md`: pipeline and site design.
 - `methods.md`: detector and classifier evaluation, limitations.

@@ -21,7 +21,7 @@ pipeline ingest -> cache + DuckDB -> candidates -> history
 
 ## Pipeline
 
-- `client.py` is the only network boundary. It sends `WikiPulse/<version> (<contact>)`,
+- `client.py` handles Wikimedia API requests. It sends `WikiPulse/<version> (<contact>)`,
   caches every response by request key, waits between requests, and backs off on 429 and
   5xx with a hard retry cap. Completed past days are immutable.
 - `ingest.py` writes top pageviews and daily edit analytics. A day is complete only when
@@ -38,6 +38,12 @@ pipeline ingest -> cache + DuckDB -> candidates -> history
   group after its highest-scoring member.
 - `forecast.py` evaluates next-day views with disjoint train, validation, calibration, and
   holdout periods. Forecast evaluation does not drive the published spike detector.
+- `pulse.py` freezes daily watchlists. `pulse_model.py` forecasts counts and ranks
+  potential breakouts separately. `league.py` scores challengers against the
+  original count predictions once all three horizons have observed results.
+- `automation.py` schedules work independently of the web server. `timeline.py`
+  tracks modern rankings and legacy desktop counts separately. `releases.py`
+  verifies static files and switches the served release atomically.
 - `export.py` builds a staging directory, validates every document against `schemas/`,
   enforces the day-file gzip budget, hashes every file, and only then replaces the
   published export.
@@ -72,8 +78,9 @@ Data files live under `/data/` on the same origin. The manifest drives cache bus
 the archive scrubber. Search is sharded by the first two characters of the slug and indexed
 by title and description in the browser.
 
-The dashboard uses a single light theme with design tokens in `web/src/styles/tokens.css`.
-Article charts plot observations against a recent weekday baseline on a UTC date axis.
+The reader offers light and black themes. Watchlist charts distinguish observations
+from expected counts and intervals. The accuracy page separates retrospective
+comparisons from forecasts recorded before their targets.
 
 The build writes a route-specific HTML copy for every published day and event and up to
 5,000 article pages, with its title, description, canonical URL, and social metadata. The
@@ -83,7 +90,8 @@ archive needs object storage before it can stay on the free plan.
 
 ## Hosting and security
 
-- Cloudflare Pages, direct upload of `web/dist`.
+- Serve the verified `current` release from a static host, or upload `web/dist`
+  directly to Cloudflare Pages. Never serve the working directory.
 - `web/public/_headers` sets CSP without `unsafe-inline`, clickjacking protection, a
   restrictive permissions policy, immutable hashed assets and short JSON caching.
 - No CORS headers are added; all data is same-origin.
@@ -94,9 +102,6 @@ archive needs object storage before it can stay on the free plan.
 - Target host: about 8 GB RAM, dual-core i3, no GPU.
 - The pipeline targets a CPU-only host with a 4 GB peak memory budget.
 - Incremental daily compute target: under 15 minutes excluding rate-limit waits.
-- Initial JavaScript is about 154 KB transfer on the home page.
-- Lighthouse on the desktop profile: performance 1.0, accessibility 1.0, LCP about 250 ms,
-  CLS 0.
 
 ## Repository map
 

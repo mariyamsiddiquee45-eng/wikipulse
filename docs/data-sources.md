@@ -27,6 +27,17 @@ GET https://wikimedia.org/api/rest_v1/metrics/pageviews/top/en.wikipedia/all-acc
   as a completed day.
 - License: CC0 1.0. Credit Wikimedia in the footer regardless.
 
+## Historical desktop rankings, 2007-12-09 through 2015-06-30
+
+[Hourly dumps](https://dumps.wikimedia.org/other/pagecounts-raw/2007/2007-12/)
+use an end-of-hour UTC timestamp. Midnight belongs to the day just ended.
+Verify each compressed file against its monthly `md5sums.txt`, sum positive counts
+for the English desktop project (`en`) by decoded page, then rank and filter.
+Empty or unavailable hours are not zeroes. The first day starts partway through.
+The [old definition](https://wikitech.wikimedia.org/wiki/Analytics/Archive/Data/Pagecounts-raw)
+does not match the newer API’s bot filtering or mobile coverage. Never combine
+these observations with all-access training or compute growth across the boundary.
+
 ## Pageviews: per-article history
 
 ```
@@ -74,6 +85,22 @@ GET https://wikimedia.org/api/rest_v1/metrics/edited-pages/top-by-edits/en.wikip
 - Monthly form uses `all-days` as the day segment. Not needed by the daily pipeline.
 - License: CC0 1.0.
 
+## Dated watchlist inputs
+
+- English Wikipedia contributors, accessed through the [revisions API](https://www.mediawiki.org/wiki/API:Revisions)
+  with `rvstart` at the end of the completed UTC day. Shortened test excerpts:
+  [current events](https://en.wikipedia.org/w/index.php?oldid=1393192067),
+  [US release calendar](https://en.wikipedia.org/w/index.php?oldid=1393185440),
+  [scheduled ceremonies](https://en.wikipedia.org/w/index.php?oldid=1391558135).
+  These excerpts remain under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+  Inputs are linked titles and dates, not the text of reports.
+- [openfootball](https://github.com/openfootball/football.json), public domain.
+  Use only unscored English Premier League matches from the issue-day snapshot.
+  A later season file cannot reconstruct what was scheduled on a missed day.
+- [Monash Wikipedia](https://doi.org/10.5281/zenodo.4656080), Godahewa et al.,
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The historical
+  comparison uses reformatted, selected English all-access series; not user-only traffic.
+
 ## Article summaries
 
 ```
@@ -101,8 +128,8 @@ GET https://en.wikipedia.org/api/rest_v1/page/summary/Albert_Einstein
 
 - Cloudflare Pages Free allows 20,000 files per site (100,000 on paid plans) and 25 MiB per
   file. Five years of day files plus search shards leaves room for roughly 16,000 article
-  files. The export phase must cap or pool article files to stay under the limit; this is
-  an open design decision for Phase 7.
+  files before counting generated routes. Check the complete build against the host's
+  current limits or use a self-hosted release.
 - `_headers` supports up to 100 rules and 2,000 characters per header.
 - Direct upload uses `wrangler pages deploy <dist> --project-name <name>`; a project
   created with Direct Upload cannot switch to Git integration later.
