@@ -156,3 +156,17 @@ def test_both_sources_failing_keeps_day_incomplete(settings: Settings) -> None:
     row = connection.execute("SELECT error FROM days WHERE day = ?", [day]).fetchone()
     assert row is not None
     assert "top failed" in row[0]
+
+
+def test_optional_edit_failure_does_not_fail_pageview_backfill(settings: Settings) -> None:
+    connection = duckdb.connect(":memory:")
+    db.init_schema(connection)
+    day = date(2024, 1, 17)
+    source = StubSource(fail_edits={day})
+    first = backfill(settings, source, connection, day, day, require_edits=False)
+    assert first.failures == []
+    assert db.day_flags(connection, day) == (True, False)
+    source.fail_edits.clear()
+    backfill(settings, source, connection, day, day, require_edits=False)
+    assert db.day_flags(connection, day) == (True, True)
+    assert source.top_calls == [day]

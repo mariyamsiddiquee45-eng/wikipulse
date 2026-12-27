@@ -1,0 +1,25 @@
+{
+  "query": {
+    "pages": [
+      {
+        "pageid": 85114788,
+        "ns": 100,
+        "title": "Portal:Current events/2026 December 24",
+        "revisions": [
+          {
+            "revid": 1393192067,
+            "parentid": 1393191625,
+            "timestamp": "2026-12-24T23:26:22Z",
+            "slots": {
+              "main": {
+                "contentmodel": "wikitext",
+                "contentformat": "text/x-wiki",
+                "content": "'''Armed conflicts and attacks'''\n*[[Middle Eastern crisis (2023–present)|Middle Eastern crisis]]\n**[[2026 Iran war]]\n***[[2026 Strait of Hormuz crisis]]\n****The [[Islamic Revolutionary Guard Corps Navy]] says it destroyed a [[United States Navy]] [[Unmanned surface vehicle#Military applications|autonomous unmanned surface vessel]] in the [[Strait of Hormuz]]. [https://english.aawsat.com/world/5356343-iran%E2%80%99s-revolutionary-guards-say-they-destroyed-us-unmanned-vessel-strait-hormuz (''Asharq al-Awsat'')]\n****A [[tanker (ship)|tanker]] is attacked while transiting the Strait of Hormuz. [https://www.iranintl.com/en/202612241188 (''Iran International'')]\n"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

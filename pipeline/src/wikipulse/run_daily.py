@@ -6,15 +6,15 @@ from datetime import timedelta
 
 from wikipulse import db
 from wikipulse.candidates import select_candidates
-from wikipulse.classifier import classify_spikes, load_model
+from wikipulse.classifier import classifier_ready, classify_spikes
 from wikipulse.client import WikimediaClient
 from wikipulse.config import Settings
-from wikipulse.embeddings import Embedder, SentenceTransformerEmbedder, ensure_summaries
 from wikipulse.events import cluster_range
 from wikipulse.export import ExportSummary, export_all
 from wikipulse.features import detect_range
 from wikipulse.history import fetch_candidate_history
 from wikipulse.ingest import backfill, last_complete_day
+from wikipulse.summaries import ensure_summaries
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +30,7 @@ class DailySummary:
     events: int = 0
     articles: int = 0
     export: ExportSummary | None = None
+    warnings: list[str] = field(default_factory=list)
     failures: list[str] = field(default_factory=list)
 
 
@@ -37,16 +38,18 @@ def run_daily(
     settings: Settings,
     *,
     client: WikimediaClient | None = None,
-    embedder: Embedder | None = None,
     ingest_days: int = 7,
     window_days: int = 3,
+    defer_export: bool = False,
 ) -> DailySummary:
-    """Ingest, detect, score, cluster and export; exits non-zero via the caller on failure."""
+    """Ingest, detect, score, cluster and export; non-blocking source failures become warnings."""
+    if not 1 <= window_days <= ingest_days:
+        raise ValueError("Require 1 <= window days <= ingest days")
+    source = client or WikimediaClient(settings)
     connection = db.connect(settings)
     run_id = db.start_run(connection, "run-daily")
     end = last_complete_day()
     window_start = end - timedelta(days=window_days - 1)
-    source = client or WikimediaClient(settings)
     summary = DailySummary(data_through=end.isoformat())
     try:
         ingest = backfill(
@@ -55,9 +58,10 @@ def run_daily(
             connection,
             end - timedelta(days=ingest_days - 1),
             end,
+            require_edits=False,
         )
         summary.ingested_days = ingest.days_ingested
-        summary.failures.extend(ingest.failures)
+        summary.warnings.extend(ingest.failures)
 
         candidates = []
         current = window_start
@@ -66,12 +70,15 @@ def run_daily(
             current += timedelta(days=1)
         summary.candidates = len(candidates)
         history = fetch_candidate_history(settings, source, connection, candidates)
-        summary.failures.extend(history.failures)
+        summary.warnings.extend(history.failures)
 
         features, inserted = detect_range(connection, settings, window_start, end)
         summary.spikes = inserted
-        if settings.apply_classifier and load_model(settings) is not None:
-            classify_spikes(connection, settings, window_start, end)
+        if settings.apply_classifier:
+            if classifier_ready(settings):
+                classify_spikes(connection, settings, window_start, end)
+            else:
+                summary.warnings.append("No classifier qualified for daily scoring.")
 
         spike_articles = [
             str(row[0])
@@ -80,21 +87,21 @@ def run_daily(
                 [window_start, end],
             ).fetchall()
         ]
-        ensure_summaries(connection, source, spike_articles)
-        events = cluster_range(
-            connection,
-            settings,
-            window_start,
-            end,
-            embedder or SentenceTransformerEmbedder(),
-        )
+        _, summary_failures = ensure_summaries(connection, source, spike_articles)
+        if summary_failures:
+            summary.warnings.append(f"{summary_failures} article summaries are unavailable.")
+        events = cluster_range(connection, window_start, end)
         summary.events = len(events)
         summary.articles = len(spike_articles)
-        summary.export = export_all(settings, connection)
+
+        available = connection.execute("SELECT count(*) FROM days WHERE top_ok").fetchone()
+        if available is None or int(available[0]) == 0:
+            raise RuntimeError("No complete pageview days are available to export")
+
         db.finish_run(
             connection,
             run_id,
-            ok=not summary.failures,
+            ok=True,
             counts={
                 "days": summary.ingested_days,
                 "candidates": summary.candidates,
@@ -102,8 +109,12 @@ def run_daily(
                 "spikes": summary.spikes,
                 "events": summary.events,
             },
-            failures=summary.failures,
+            failures=summary.warnings,
         )
+        if not defer_export:
+            summary.export = export_all(settings, connection)
+            if summary.export.data_through is not None:
+                summary.data_through = summary.export.data_through.isoformat()
         return summary
     except Exception as exc:
         db.finish_run(
@@ -111,7 +122,9 @@ def run_daily(
             run_id,
             ok=False,
             counts={},
-            failures=[*summary.failures, str(exc)],
+            failures=[*summary.warnings, *summary.failures, str(exc)],
         )
         logger.exception("Daily run failed")
         raise
+    finally:
+        connection.close()

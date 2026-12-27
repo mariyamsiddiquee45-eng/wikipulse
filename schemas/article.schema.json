@@ -39,6 +39,30 @@
         "additionalProperties": false
       }
     },
+    "forecast": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["day", "expected", "lower", "upper", "surprise", "drivers"],
+        "properties": {
+          "day": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+          "expected": { "type": "number", "minimum": 0 },
+          "lower": { "type": "number", "minimum": 0 },
+          "upper": { "type": "number", "minimum": 0 },
+          "surprise": { "type": "boolean" },
+          "drivers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["name", "effect"],
+              "properties": { "name": { "type": "string" }, "effect": { "type": "number" } },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
     "spikes": {
       "type": "array",
       "items": {

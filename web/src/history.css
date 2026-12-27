@@ -1,0 +1,105 @@
+.history .mast,
+.history .pair,
+.history-jumps,
+.history-dates,
+.history-page,
+.history-prior {
+  flex-wrap: wrap;
+}
+.history p {
+  margin: 12px 0;
+}
+.history-coverage {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+  gap: 14px;
+  margin-top: 24px;
+}
+.history-era {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--paper);
+  padding: 18px;
+  font-size: 0.9rem;
+}
+.history-era strong {
+  font-size: 1.1rem;
+}
+.history-era progress {
+  width: 100%;
+  height: 12px;
+  margin-top: 10px;
+  accent-color: var(--blue);
+}
+.history-era:first-child progress {
+  accent-color: var(--red);
+}
+.history-jumps,
+.history-dates,
+.history-page,
+.history-prior {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+}
+.history-jumps,
+.history-page a {
+  font-weight: 600;
+  color: var(--blue);
+}
+.history-dates,
+.history-page {
+  justify-content: space-between;
+}
+.history-dates {
+  margin: 24px 0;
+}
+.history-dates input {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  padding: 9px;
+  font-weight: 650;
+}
+.history-partial {
+  color: var(--red);
+}
+.history table {
+  margin-top: 20px;
+}
+.history :is(th, td):not(:last-child) {
+  text-align: left;
+}
+.history :is(th, td):not(:nth-child(2)) {
+  width: 1%;
+  white-space: nowrap;
+}
+.history-page a {
+  overflow-wrap: anywhere;
+}
+.history-prior {
+  flex: 0 1 300px;
+  gap: 4px 12px;
+}
+.history-prior svg {
+  width: min(100%, 108px);
+}
+@media (max-width: 810px) {
+  .history-dates {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .history-dates input {
+    grid-area: 1 / 1 / 2 / 3;
+    justify-self: center;
+  }
+  .history-dates .action {
+    padding: 8px;
+    white-space: normal;
+  }
+  .history :is(th, td) {
+    padding-inline: 4px;
+    font-size: 0.87rem;
+  }
+}

@@ -1,0 +1,61 @@
+.accuracy .pair {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.accuracy .collection {
+  background: var(--tint);
+  padding: clamp(16px, 3vw, 32px);
+  border-radius: 20px;
+  margin-top: 28px;
+}
+.collection strong {
+  font-size: 1.4rem;
+  letter-spacing: -0.04em;
+}
+.collection progress {
+  width: 100%;
+  height: 16px;
+  margin: 12px 0;
+  display: block;
+}
+.accuracy .scroll {
+  max-height: 420px;
+}
+.accuracy .paper {
+  padding: clamp(14px, 2.5vw, 32px);
+}
+.accuracy .paper p {
+  max-width: 86ch;
+}
+.accuracy .our-model {
+  background: var(--tint);
+  font-weight: 700;
+}
+.accuracy .our-model small {
+  display: block;
+  font-weight: 500;
+}
+.accuracy .readouts > div:first-child {
+  border-color: var(--gain);
+}
+.accuracy .readouts > div:nth-child(3) {
+  border-color: var(--red);
+}
+.accuracy .better {
+  color: var(--gain);
+}
+.accuracy .worse {
+  color: var(--red);
+}
+@media (max-width: 600px) {
+  .accuracy .readouts {
+    grid-template-columns: 1fr 1fr;
+  }
+  .accuracy table {
+    font-size: 0.86rem;
+  }
+  .accuracy :is(td, th) {
+    padding: 9px 6px;
+  }
+}

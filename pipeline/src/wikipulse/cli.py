@@ -1,5 +1,6 @@
 """Typer command line entry points."""
 
+import json
 import logging
 import os
 from datetime import date, timedelta
@@ -13,14 +14,17 @@ from wikipulse.candidates import select_candidates
 from wikipulse.classifier import ClassifierError, classify_spikes, train_classifier
 from wikipulse.client import WikimediaClient
 from wikipulse.config import Settings
-from wikipulse.embeddings import SentenceTransformerEmbedder, ensure_summaries
 from wikipulse.events import cluster_range
 from wikipulse.export import ExportError, export_all
 from wikipulse.features import FeatureSet, collect_features, detect_range, features_frame
+from wikipulse.filters import is_article_title
+from wikipulse.forecast import benchmark
 from wikipulse.history import fetch_candidate_history
 from wikipulse.ingest import backfill, last_complete_day
 from wikipulse.labels import load_labels, run_label_session, sample_spikes
+from wikipulse.quality import validate_article_daily, validate_top
 from wikipulse.run_daily import run_daily
+from wikipulse.summaries import ensure_summaries
 
 app = typer.Typer(help="WikiPulse data pipeline.", no_args_is_help=True)
 
@@ -75,6 +79,13 @@ def ingest(
         float | None, typer.Option(help="History window in years, overrides --days.")
     ] = None,
     force: Annotated[bool, typer.Option(help="Refetch days already marked complete.")] = False,
+    require_edits: Annotated[
+        bool,
+        typer.Option(
+            "--require-edits/--no-require-edits",
+            help="Fail when edit analytics are unavailable for a requested day.",
+        ),
+    ] = True,
 ) -> None:
     """Ingest top pageviews and daily edit analytics into DuckDB."""
     _configure_logging()
@@ -85,7 +96,9 @@ def ingest(
     client = WikimediaClient(settings)
     connection = db.connect(settings)
     run_id = db.start_run(connection, "ingest")
-    summary = backfill(settings, client, connection, begin, finish, force=force)
+    summary = backfill(
+        settings, client, connection, begin, finish, force=force, require_edits=require_edits
+    )
     counts = {
         "top_daily": summary.top_rows,
         "edits": summary.edit_rows,
@@ -118,6 +131,14 @@ def history(
     force: Annotated[
         bool, typer.Option(help="Refetch articles that already have a baseline.")
     ] = False,
+    workers: Annotated[
+        int,
+        typer.Option(
+            min=1,
+            max=8,
+            help="Concurrent fetch workers; 1 keeps requests strictly sequential.",
+        ),
+    ] = 1,
 ) -> None:
     """Fetch per-article history for new entrants, rank movers and recent spikes."""
     _configure_logging()
@@ -133,7 +154,14 @@ def history(
         all_candidates.extend(select_candidates(connection, current, settings))
         current += timedelta(days=1)
     summary = fetch_candidate_history(
-        settings, client, connection, all_candidates, lookback_days=lookback, force=force
+        settings,
+        client,
+        connection,
+        all_candidates,
+        lookback_days=lookback,
+        force=force,
+        workers=workers,
+        client_factory=(lambda: WikimediaClient(settings)) if workers > 1 else None,
     )
     db.finish_run(
         connection,
@@ -241,6 +269,25 @@ def label(
     typer.echo(f"Labeled {labeled}; skipped {skipped}. Total labels: {len(load_labels(path))}.")
 
 
+@app.command("label-site")
+def label_site(
+    port: Annotated[int, typer.Option(min=1024, max=65535)] = 8765,
+    labeler: Annotated[str, typer.Option(help="Name recorded in the CSV.")] = "local-reviewer",
+    file: Annotated[Path | None, typer.Option(help="Label CSV path.")] = None,
+) -> None:
+    """Review archived spikes in a local browser with keyboard shortcuts."""
+    from wikipulse.label_site import Review, serve
+
+    _configure_logging()
+    settings = Settings()
+    path = file or settings.data_dir.parent / "labels" / "labels.csv"
+    if not settings.db_path.is_file():
+        raise typer.BadParameter("No archive found. Run ingest, history and detect first.")
+    if not labeler.strip():
+        raise typer.BadParameter("Choose a non-empty reviewer name.")
+    serve(Review(settings.db_path, path, labeler.strip()), port)
+
+
 @app.command()
 def train(
     model: Annotated[str, typer.Option(help="logistic, lightgbm or both.")] = "both",
@@ -268,6 +315,28 @@ def train(
     typer.echo(f"Report {report.report_path}")
 
 
+@app.command("train-local")
+def train_local_command() -> None:
+    """Train, evaluate, regroup and build the dashboard using only local observations."""
+    from wikipulse.local import train_local
+
+    _configure_logging()
+    settings = Settings()
+    try:
+        result = train_local(
+            settings,
+            settings.data_dir.parent / "labels" / "labels.csv",
+            settings.reports_dir / "label-research" / "ai-proposals.jsonl",
+        )
+    except (ClassifierError, ValueError, FileNotFoundError) as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(
+        f"Built {result['forecast_pages']} forecast pages and {result['events']} events "
+        f"in {result['elapsed_seconds']}s. Report: {settings.reports_dir / 'local.json'}"
+    )
+
+
 @app.command()
 def classify(
     start: Annotated[str | None, typer.Option(help="First day, YYYY-MM-DD.")] = None,
@@ -292,11 +361,16 @@ def cluster(
     start: Annotated[str | None, typer.Option(help="First day, YYYY-MM-DD.")] = None,
     end: Annotated[str | None, typer.Option(help="Last day, YYYY-MM-DD.")] = None,
     days: Annotated[int, typer.Option(help="Number of days ending at the last complete day.")] = 7,
-    model: Annotated[str, typer.Option(help="Sentence-transformers model name.")] = (
-        "sentence-transformers/all-MiniLM-L6-v2"
-    ),
+    workers: Annotated[
+        int,
+        typer.Option(
+            min=1,
+            max=8,
+            help="Concurrent summary workers; 1 keeps requests strictly sequential.",
+        ),
+    ] = 1,
 ) -> None:
-    """Fetch summaries, embed spike articles and build daily events."""
+    """Fetch summaries and group daily pageview spikes."""
     _configure_logging()
     settings = Settings()
     begin, finish = _date_range(start, end, days)
@@ -309,8 +383,14 @@ def cluster(
             "SELECT DISTINCT article FROM spikes WHERE day BETWEEN ? AND ?", [begin, finish]
         ).fetchall()
     ]
-    fetched, failed = ensure_summaries(connection, client, articles)
-    events = cluster_range(connection, settings, begin, finish, SentenceTransformerEmbedder(model))
+    fetched, failed = ensure_summaries(
+        connection,
+        client,
+        articles,
+        workers=workers,
+        client_factory=(lambda: WikimediaClient(settings)) if workers > 1 else None,
+    )
+    events = cluster_range(connection, begin, finish)
     db.finish_run(
         connection,
         run_id,
@@ -381,7 +461,57 @@ def run_daily_command(
             f"Exported {summary.export.files} files to {summary.export.output_dir}; "
             f"warnings {len(summary.export.warnings)}."
         )
-    if summary.failures:
+    if summary.warnings:
+        for warning in summary.warnings:
+            typer.echo(warning, err=True)
+    if summary.failures or summary.export is None:
         for failure in summary.failures:
             typer.echo(failure, err=True)
         raise typer.Exit(code=1)
+
+
+@app.command("benchmark-forecast")
+def benchmark_forecast(
+    start: Annotated[str, typer.Option(help="First target day, YYYY-MM-DD.")],
+    end: Annotated[str, typer.Option(help="Last target day, YYYY-MM-DD.")],
+    holdout_days: Annotated[int, typer.Option(min=7)] = 60,
+    articles: Annotated[int, typer.Option(min=3, max=100)] = 36,
+    availability_lag: Annotated[int, typer.Option(min=1, max=7)] = 2,
+) -> None:
+    """Fetch a fixed cohort and write a reproducible pageview forecast benchmark."""
+    _configure_logging()
+    settings = Settings()
+    first, last = _date_range(start, end, 365)
+    if last > last_complete_day():
+        raise typer.BadParameter("Use completed days in UTC.")
+    if (last - first).days + 1 < holdout_days + 35:
+        raise typer.BadParameter("Allow at least 35 development days plus the holdout.")
+    cohort_day = first - timedelta(days=1)
+    client = WikimediaClient(settings)
+    top = client.fetch_top(cohort_day)
+    if len(top.items) != 1 or top.items[0].date != cohort_day:
+        raise typer.BadParameter("The cohort response does not match the requested day.")
+    validate_top(top.items[0].articles)
+    ranked = sorted(top.items[0].articles, key=lambda item: item.rank)
+    eligible = [
+        item.article for item in ranked if is_article_title(item.article, settings.denylist_items)
+    ]
+    if len(eligible) < articles:
+        raise typer.BadParameter("The cohort day has fewer eligible titles than requested.")
+    cohort = [eligible[index * (len(eligible) - 1) // (articles - 1)] for index in range(articles)]
+    history_start = first - timedelta(days=35)
+    series = {}
+    for article in cohort:
+        response = client.fetch_article_daily(article, history_start, last)
+        validate_article_daily(response.items)
+        series[article] = {item.date: item.views for item in response.items}
+    report = benchmark(
+        series, first, last, holdout_days=holdout_days, availability_lag=availability_lag
+    )
+    report["cohort_day"] = cohort_day.isoformat()
+    report["cohort_method"] = "Evenly spaced ranks in the eligible top-article list"
+    report["history_start"] = history_start.isoformat()
+    settings.reports_dir.mkdir(parents=True, exist_ok=True)
+    path = settings.reports_dir / "forecast.json"
+    path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    typer.echo(f"Forecast benchmark written to {path}")

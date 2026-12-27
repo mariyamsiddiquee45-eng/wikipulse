@@ -1,0 +1,28 @@
+[Unit]
+Description=WikiPulse local %i job
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/.config/wikipulse/project
+Environment=OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2 MKL_NUM_THREADS=1
+Environment=HF_HUB_OFFLINE=1 HF_HUB_DISABLE_PROGRESS_BARS=1
+Environment=WIKIPULSE_HEAVY_CHALLENGERS=true
+Environment=WIKIPULSE_BACKUP_DIR=%h/.local/share/wikipulse/backups
+Environment=WIKIPULSE_BACKUP_SECRET=%h/.config/wikipulse/recovery.key
+Environment=WIKIPULSE_RELEASE_DIR=%h/.local/share/wikipulse/releases
+Environment=WIKIPULSE_SITE_URL=http://127.0.0.1:4180
+Environment=WIKIPULSE_ARCHIVE_DAYS=24 WIKIPULSE_ARCHIVE_HISTORIES=10 WIKIPULSE_ARCHIVE_LEGACY_HOURS=1
+EnvironmentFile=-%h/.config/wikipulse/local.env
+ExecStart=%h/.config/wikipulse/project/pipeline/.venv/bin/python -m wikipulse.automation %i
+UMask=0077
+TimeoutStartSec=110min
+NoNewPrivileges=true
+PrivateTmp=true
+LimitCORE=0
+TasksMax=384
+MemoryMax=11G
+KillMode=control-group
+TimeoutStopSec=45s
+Nice=8

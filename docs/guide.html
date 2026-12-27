@@ -1,0 +1,2626 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>WikiPulse from the beginning · A guided Python notebook</title>
+    <style>
+      :root {
+        --paper: #faf9f5;
+        --ink: #192036;
+        --accent: #4143ac;
+        --muted: #525e73;
+        --border: #dadbdc;
+        --pale: #ececfc;
+        --good: #12604f;
+        --mint: #e0f4ea;
+        --serif: Georgia, serif;
+        --mono: ui-monospace, "DejaVu Sans Mono", monospace;
+        font:
+          18px/1.62 system-ui,
+          sans-serif;
+        color: var(--ink);
+        background: var(--paper);
+        font-variant-numeric: tabular-nums;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-padding-top: 1rem;
+      }
+      body,
+      h1,
+      h2,
+      h3,
+      p,
+      pre,
+      dl,
+      dd,
+      figure {
+        margin: 0;
+      }
+      body {
+        overflow-wrap: anywhere;
+      }
+      a {
+        color: var(--accent);
+        text-underline-offset: 0.2em;
+      }
+      a:hover {
+        text-decoration-thickness: 2px;
+      }
+      a:focus-visible,
+      summary:focus-visible,
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      [tabindex]:focus-visible {
+        outline: 3px solid #ce551c;
+        outline-offset: 3px;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: inherit;
+        accent-color: var(--accent);
+      }
+      button,
+      select,
+      summary {
+        cursor: pointer;
+      }
+      header,
+      footer {
+        border-bottom: 1px solid var(--border);
+      }
+      .shell {
+        width: min(92%, 1090px);
+        margin: auto;
+      }
+      .row {
+        display: flex;
+        gap: 0.8rem;
+        align-items: center;
+        flex-wrap: wrap;
+        justify-content: space-between;
+      }
+      header .row,
+      footer .row {
+        padding-block: 1.05rem;
+        font-size: 0.9rem;
+      }
+      .brand {
+        font: 700 1.65rem var(--serif);
+        letter-spacing: -0.06em;
+        color: var(--ink);
+        text-decoration: none;
+      }
+      .brand span,
+      em {
+        color: var(--accent);
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 225px minmax(0, 765px);
+        justify-content: space-between;
+        gap: 4%;
+      }
+      aside {
+        align-self: start;
+        position: sticky;
+        top: 1rem;
+        padding: 2.5rem 0;
+        max-height: 95vh;
+        overflow: auto;
+      }
+      nav {
+        margin-top: 0.8rem;
+        display: grid;
+        gap: 0.23rem;
+      }
+      nav a {
+        display: flex;
+        gap: 0.65rem;
+        padding: 0.57rem 0.45rem;
+        text-decoration: none;
+        font-size: 0.85rem;
+        color: var(--ink);
+        border-radius: 0.45rem;
+        line-height: 1.4;
+      }
+      nav a::before {
+        content: attr(data-no);
+        color: var(--accent);
+        font: 0.76rem/1.6 var(--mono);
+      }
+      nav a:hover,
+      nav a[aria-current] {
+        background: var(--pale);
+        color: var(--accent);
+      }
+      nav a[aria-current] {
+        font-weight: 700;
+      }
+      .tag,
+      .io {
+        font-size: 0.72rem;
+        font-weight: 750;
+        letter-spacing: 0.095em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+      main {
+        min-width: 0;
+      }
+      section {
+        padding: 2.7rem 0;
+        border-bottom: 1px solid var(--border);
+      }
+      h1,
+      h2,
+      h3 {
+        font-family: var(--serif);
+        font-weight: 600;
+        line-height: 1.1;
+        letter-spacing: -0.036em;
+        text-wrap: balance;
+      }
+      h1 {
+        font-size: clamp(2.25rem, 5vw, 3.9rem);
+        margin: 0.5rem 0 1.2rem;
+      }
+      h2 {
+        font-size: clamp(1.85rem, 3.9vw, 2.55rem);
+        margin: 0.45rem 0 1rem;
+      }
+      h3 {
+        font-size: 1.42rem;
+        margin: 1.75rem 0 0.65rem;
+      }
+      .lede {
+        font-size: 1.15rem;
+      }
+      p + p,
+      p + ul,
+      p + ol,
+      details + p,
+      dl + p {
+        margin-top: 1rem;
+      }
+      p,
+      li {
+        max-width: 68ch;
+      }
+      li + li {
+        margin-top: 0.68rem;
+      }
+      ol,
+      ul {
+        padding-left: 1.35rem;
+      }
+      li::marker {
+        color: var(--accent);
+        font-weight: 700;
+      }
+      strong,
+      b {
+        font-weight: 690;
+      }
+      .small,
+      figcaption,
+      footer {
+        font-size: 0.87rem;
+        color: var(--muted);
+      }
+      .box,
+      .notice,
+      details,
+      .cell,
+      .filelist,
+      .compare {
+        border-radius: 15px;
+        margin: 1.2rem 0;
+      }
+      .box,
+      details,
+      .filelist,
+      .cell {
+        border: 1px solid var(--border);
+        background: white;
+      }
+      .box,
+      .notice,
+      details {
+        padding: 1.05rem 1.25rem;
+      }
+      .box h3:first-child,
+      .notice h3:first-child {
+        margin-top: 0;
+      }
+      .notice {
+        background: var(--pale);
+        border-left: 4px solid #6267d3;
+      }
+      .notice b {
+        color: #303284;
+      }
+      .notice.green {
+        background: var(--mint);
+        border-color: #21836e;
+      }
+      .green b {
+        color: var(--good);
+      }
+      summary {
+        font-weight: 650;
+        color: var(--accent);
+      }
+      details[open] > summary {
+        margin-bottom: 0.8rem;
+      }
+      details + details {
+        margin-top: -0.5rem;
+      }
+      .compare {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        background: var(--ink);
+        color: white;
+        gap: 1px;
+        overflow: hidden;
+      }
+      .compare > div {
+        padding: 1.2rem;
+      }
+      .compare > div + div {
+        background: #262e4c;
+      }
+      .compare strong {
+        display: block;
+        font-size: 1.82rem;
+        line-height: 1.3;
+        letter-spacing: -0.04em;
+      }
+      .compare span {
+        color: #c4f9ad;
+        font-size: 0.83rem;
+        font-weight: 650;
+      }
+      .compare p {
+        font-size: 0.89rem;
+        color: #e7eaf3;
+        margin-top: 0.4rem;
+      }
+      .button,
+      button {
+        display: inline-block;
+        border: none;
+        background: var(--accent);
+        color: white;
+        text-decoration: none;
+        border-radius: 9px;
+        font-weight: 650;
+        font-size: 0.89rem;
+        padding: 0.65rem 1rem;
+      }
+      .button:hover,
+      button:hover {
+        background: #303184;
+      }
+      button.secondary {
+        background: var(--pale);
+        color: var(--accent);
+      }
+      code,
+      kbd,
+      pre,
+      samp {
+        font-family: var(--mono);
+      }
+      :not(pre) > code,
+      kbd {
+        font-size: 0.87em;
+        padding: 0.09em 0.32em;
+        border-radius: 0.3rem;
+        background: #ededf3;
+      }
+      kbd {
+        border: 1px solid var(--border);
+        white-space: nowrap;
+      }
+      .filelist > div {
+        padding: 0.85rem 1rem;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+        gap: 1em;
+        font-size: 0.92rem;
+      }
+      .filelist > div + div {
+        border-top: 1px solid var(--border);
+      }
+      dt {
+        font-weight: 670;
+      }
+      dt code {
+        color: #31368d;
+      }
+      .filelist dd {
+        color: #354155;
+      }
+      .tree,
+      pre {
+        font-size: 0.84rem;
+        line-height: 1.62;
+        white-space: pre;
+        overflow: auto;
+        tab-size: 4;
+      }
+      .tree {
+        margin: 1rem 0;
+        padding: 1.15rem;
+        border-radius: 12px;
+        background: var(--ink);
+        color: #f4f6ff;
+      }
+      .tree b {
+        color: #c4f9ad;
+      }
+      pre code {
+        font-size: inherit;
+      }
+      .cell {
+        overflow: hidden;
+      }
+      .cell .row {
+        background: #f0f0fa;
+        padding: 0.62rem 1rem;
+        gap: 0.5rem;
+      }
+      .cell h3 {
+        font:
+          650 0.92rem/1.45 system-ui,
+          sans-serif;
+        letter-spacing: 0;
+        margin: 0;
+      }
+      .cell pre {
+        padding: 1rem;
+        background: #192137;
+        color: #f1f3ff;
+      }
+      .cell pre:focus-visible {
+        outline-offset: -3px;
+      }
+      .cell .result {
+        background: #ecf8f1;
+        color: #12473e;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .cell .io {
+        color: var(--good);
+        letter-spacing: 0.05em;
+        font: 650 0.8rem var(--mono);
+      }
+      .cell .copy {
+        font-size: 0.77rem;
+        padding: 0.42rem 0.68rem;
+        background: white;
+        color: var(--accent);
+        border: 1px solid #cdd1eb;
+      }
+      .cell .copy:hover {
+        background: var(--ink);
+        color: white;
+      }
+      .cell .text {
+        padding: 1rem;
+        font-size: 0.93rem;
+      }
+      .out {
+        display: block;
+        color: var(--good);
+        font: 650 0.8rem var(--mono);
+        padding: 0.85rem 1rem 0;
+        background: #ecf8f1;
+      }
+      .cell .result {
+        padding-top: 0.42rem;
+      }
+      .cell .text p + p {
+        margin-top: 0.5rem;
+      }
+      .cell .text code {
+        font-weight: 600;
+      }
+      .scroll {
+        overflow: auto;
+        margin: 1rem 0;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        text-align: right;
+        font-size: 0.9rem;
+        background: white;
+      }
+      caption {
+        text-align: left;
+        padding-bottom: 0.5rem;
+        color: var(--muted);
+      }
+      td,
+      th {
+        padding: 0.72rem 0.6rem;
+        border-bottom: 1px solid var(--border);
+      }
+      td:first-child,
+      th:first-child {
+        text-align: left;
+      }
+      thead {
+        background: var(--pale);
+        font-size: 0.82rem;
+      }
+      tbody tr:last-child {
+        background: var(--mint);
+      }
+      .steps {
+        list-style: none;
+        padding: 0;
+        counter-reset: step;
+      }
+      .steps > li {
+        position: relative;
+        counter-increment: step;
+        padding-left: 2.35rem;
+        max-width: none;
+        margin: 1.35rem 0;
+      }
+      .steps > li:before {
+        content: counter(step);
+        position: absolute;
+        left: 0;
+        top: 0.05rem;
+        color: white;
+        background: var(--accent);
+        border-radius: 50%;
+        width: 1.68rem;
+        height: 1.68rem;
+        text-align: center;
+        line-height: 1.68rem;
+        font-weight: 700;
+        font-size: 0.91rem;
+      }
+      figure {
+        margin: 0.9rem 0;
+      }
+      img {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      figcaption {
+        margin-top: 0.5rem;
+      }
+      input[type="range"] {
+        width: 100%;
+        cursor: ew-resize;
+        min-height: 38px;
+      }
+      .box output {
+        color: var(--good);
+        font-weight: 700;
+      }
+      .box select {
+        min-height: 42px;
+        padding: 0.3rem 0.55rem;
+        border-radius: 0.45rem;
+        background: white;
+        border: 1px solid var(--border);
+      }
+      .chartkey {
+        display: flex;
+        gap: 0.8rem 1.4rem;
+        flex-wrap: wrap;
+        margin: 1rem 0;
+        font-size: 0.89rem;
+      }
+      .chartkey b {
+        display: block;
+        font-size: 1.35rem;
+      }
+      .bar {
+        display: block;
+        width: 100%;
+        height: auto;
+        margin: 0.9rem 0;
+        overflow: visible;
+      }
+      .hint {
+        border-top: 1px solid var(--border);
+        padding-top: 0.9rem;
+      }
+      footer {
+        border: 0;
+        padding-bottom: 1.6rem;
+      }
+      footer .row {
+        align-items: start;
+      }
+      .skip {
+        position: absolute;
+        left: 1rem;
+        top: -200px;
+        background: white;
+        padding: 0.6rem;
+        z-index: 1;
+      }
+      .skip:focus {
+        top: 0.7rem;
+      }
+      @media (max-width: 900px) {
+        .shell {
+          width: min(92%, 730px);
+        }
+        .layout {
+          display: block;
+        }
+        aside {
+          position: static;
+          max-height: none;
+          padding: 1.3rem 0 0;
+        }
+        aside > .tag {
+          display: none;
+        }
+        nav {
+          display: flex;
+          flex-wrap: wrap;
+          margin: 0;
+          gap: 0.38rem;
+        }
+        nav a {
+          padding: 0.38rem 0.5rem;
+          background: #f0f0f6;
+          font-size: 0.8rem;
+          gap: 0.42rem;
+        }
+        section {
+          padding: 2rem 0;
+        }
+      }
+      @media (max-width: 600px) {
+        :root {
+          font-size: 16px;
+        }
+        .shell {
+          width: 91%;
+        }
+        .brand {
+          font-size: 1.4rem;
+        }
+        header .row {
+          font-size: 0.81rem;
+          gap: 0.3rem;
+        }
+        nav a::before {
+          display: none;
+        }
+        nav a {
+          font-size: 0.8rem;
+          padding: 0.4rem 0.48rem;
+        }
+        .box,
+        .notice,
+        details {
+          padding: 1rem;
+        }
+        .compare > div {
+          padding: 0.85rem;
+        }
+        .compare strong {
+          font-size: 1.6rem;
+        }
+        .filelist > div {
+          grid-template-columns: 1fr;
+          gap: 0.32rem;
+        }
+        .steps > li {
+          padding-left: 2.1rem;
+        }
+        .cell pre,
+        .tree {
+          font-size: 0.79rem;
+          padding: 0.82rem;
+        }
+        .cell .row {
+          padding: 0.6rem 0.72rem;
+        }
+        .cell .text {
+          padding: 0.82rem;
+        }
+        .cell h3 {
+          font-size: 0.85rem;
+        }
+        .cell .copy {
+          padding: 0.38rem 0.55rem;
+        }
+        .out {
+          padding-left: 0.82rem;
+        }
+        td,
+        th {
+          padding: 0.55rem 0.32rem;
+        }
+        .shot {
+          overflow-x: auto;
+        }
+        .shot img {
+          width: 600px;
+        }
+        .shot.story img {
+          width: 520px;
+        }
+        .chartkey {
+          gap: 0.55rem 0.9rem;
+        }
+        .chartkey b {
+          font-size: 1.13rem;
+        }
+        h3 {
+          font-size: 1.35rem;
+        }
+      }
+      @media print {
+        aside,
+        button,
+        .button,
+        .skip {
+          display: none;
+        }
+        .layout {
+          display: block;
+        }
+        section {
+          padding: 1rem 0;
+        }
+        .cell,
+        .box,
+        .compare,
+        figure {
+          break-inside: avoid;
+        }
+        h2,
+        h3 {
+          break-after: avoid;
+        }
+        .cell pre,
+        .tree,
+        .compare,
+        .compare > div,
+        .compare span,
+        .compare p,
+        .tree b {
+          background: white;
+          color: black;
+          white-space: pre-wrap;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#start">Skip to the overview</a>
+    <header>
+      <div class="shell row">
+        <a class="brand" href="#start">d(wikipedia)<span>/dt</span></a
+        ><a href="http://127.0.0.1:4173/" target="_blank" rel="noopener"
+          >Open the site ↗</a
+        >
+      </div>
+    </header>
+    <div class="shell layout">
+      <aside>
+        <div class="tag">In this notebook</div>
+        <nav aria-label="Chapters">
+          <a href="#start" data-no="00">The big idea</a
+          ><a href="#files" data-no="01">Files and folders</a
+          ><a href="#api" data-no="02">Wikipedia data</a
+          ><a href="#days" data-no="03">28 days or a year?</a
+          ><a href="#rules" data-no="04">Homepage rules</a
+          ><a href="#clicks" data-no="05">Where to click</a
+          ><a href="#code" data-no="06">Try LightGBM</a
+          ><a href="#scores" data-no="07">Read the scores</a
+          ><a href="#labels" data-no="08">Your labels</a>
+          <a href="#live" data-no="09">The live website plan</a>
+        </nav>
+      </aside>
+      <main>
+        <section id="start">
+          <div class="tag">00 · WikiPulse from the beginning</div>
+          <h1>What does WikiPulse actually do?</h1>
+          <p>
+            <a class="button" href="#live"
+              >Read the plan for a live WikiPulse ↓</a
+            >
+          </p>
+          <p class="lede">
+            We find Wikipedia pages getting much more attention than usual. For
+            some of those pages, we also test whether we can predict
+            <b>how many views they’ll get the next day.</b>
+          </p>
+          <div class="notice">
+            <b>We don’t predict which unknown topic will go viral tomorrow.</b>
+            We pick a page we already know about and predict a number of views.
+            The site shows past predictions beside the real results. There’s no
+            live “Predict tomorrow” button.
+          </div>
+          <h3>1. Get the daily numbers from Wikipedia</h3>
+          <p>
+            We start with the <b>top 1,000 pages</b> on English Wikipedia each
+            day, not just 100. We get their titles, ranks and views. Then we
+            pick pages worth investigating and fetch their earlier daily counts.
+          </p>
+          <p>
+            Our archive has 91 days of rankings and 543,805 daily counts for
+            4,645 pages. Some counts go back further than the rankings. For the
+            forecast experiment, we collected a separate two-year history for
+            240 pages.
+          </p>
+          <h3>2. Find unusual jumps — a rule, not ML</h3>
+          <p>
+            Imagine two pages each got 200,000 views today. One usually gets
+            200,000. The other usually gets 5,000. Both are popular, but only
+            the second one had a huge jump.
+          </p>
+          <p>
+            That’s why we compare each page with
+            <b>its own previous 28 days</b>. We check what’s normal for that
+            weekday and how much the numbers usually vary. A large enough jump
+            is called a <b>spike</b>. The homepage shows those jumps, not just
+            Wikipedia’s top list.
+          </p>
+          <h3>3. Guess the next day’s views — this is ML</h3>
+          <p>
+            Machine learning (ML) means the computer learns patterns from
+            examples. We give two programs, <b>LightGBM and XGBoost</b>, old
+            examples where we know what happened the next day. They learn from
+            32 clues, including yesterday’s views, weekly and yearly patterns,
+            holidays, recent jumps and traffic on related pages.
+          </p>
+          <p>
+            Now we hide the next day’s answer and ask for a guess. Here’s how
+            that worked for <i>Hexed (2026 film)</i> in 2026:
+          </p>
+          <ul>
+            <li>
+              <b>November 28:</b> We predicted 49,650 views. Wikipedia recorded
+              51,610. We were off by 1,960.
+            </li>
+            <li>
+              <b>November 29:</b> We could now use November 28’s real count. We
+              predicted 48,840 views. Wikipedia recorded 52,173. We were off by
+              3,333.
+            </li>
+          </ul>
+          <p>
+            Was learning worth it? Across 3,359 test predictions, our average
+            mistake was <b>22.8% smaller</b> than if we’d simply guessed “the
+            same as yesterday” every time.
+          </p>
+          <div class="notice green">
+            <b>See it on the site:</b>
+            <a
+              href="http://127.0.0.1:4173/d/2026-11-27"
+              target="_blank"
+              rel="noopener"
+              >Open November 27 ↗</a
+            >. Under <b>On the rise</b>, choose <b>Follow-ups ↗</b>. Scroll back
+            up to <i>Hexed</i> and click <b>Explore the story</b>. Under
+            <b>Did the attention last?</b>, open
+            <b>Expected and recorded counts</b>.
+          </div>
+          <h3>4. Guess the type of spike — another ML experiment</h3>
+          <p>
+            This is where your 300+ labels helped. Instead of predicting a
+            number, a different model tries to pick a category. That’s called
+            <b>classification</b>.
+          </p>
+          <ul>
+            <li><b>Event:</b> something unexpected, like an earthquake.</li>
+            <li>
+              <b>Recurring:</b> something that returns on a schedule, like
+              Christmas or the World Cup.
+            </li>
+            <li><b>Noise:</b> traffic such as confirmed artificial visits.</li>
+          </ul>
+          <p>
+            The model got 84.2% right. That sounds good until you notice that
+            guessing “event” every time got 89.7% right. The model missed most
+            repeats and noise, so
+            <b>it doesn’t decide what appears on the site.</b>
+          </p>
+          <h3>5. What else does the site do?</h3>
+          <p>
+            You can explore related pages, check possible news sources and
+            compare traffic over time. We also tested whether ML could spot
+            unusual traffic better than the homepage rule. Those tests are
+            separate from what the website runs.
+          </p>
+          <p>
+            <b>Why does it look like a presentation?</b> Python already did the
+            calculations. The website lets you explore the saved answers.
+            Clicking a chart doesn’t train a model or make a fresh forecast.
+          </p>
+          <div class="row">
+            <a href="#files" class="button">Start with the files ↓</a
+            ><a href="#clicks">Just show me where to click</a>
+          </div>
+        </section>
+        <section id="files">
+          <div class="tag">01 · Open the project folder</div>
+          <h2>Which file does what?</h2>
+          <p>
+            Start in <code>wikipulse/</code>. Think of <b>pipeline</b> as the
+            kitchen, <b>data</b> as the pantry and <b>web</b> as the counter
+            where the finished result is served.
+          </p>
+          <pre
+            class="tree"
+            tabindex="0"
+            aria-label="Main folders in the project"
+          >
+wikipulse/
+├── <b>pipeline/src/wikipulse/</b>  Python
+├── <b>data/</b>                    Saved data
+├── <b>labels/</b>                  Your answers
+├── <b>notebooks/</b>               Experiments
+├── <b>web/</b>                     The website
+└── <b>docs/guide.html</b>          This guide</pre>
+          <p>
+            A <b>pipeline</b> just means a series of steps. One step’s output
+            becomes the next step’s input. You don’t need to read every file at
+            once.
+          </p>
+          <h3>First, the Python files</h3>
+          <p class="small">
+            All the files below live inside
+            <code>pipeline/src/wikipulse/</code>.
+          </p>
+          <dl class="filelist">
+            <div>
+              <dt><code>run_daily.py</code></dt>
+              <dd>
+                The starting point for the daily archive. It calls the other
+                steps in order.
+              </dd>
+            </div>
+            <div>
+              <dt><code>config.py</code><br /><code>client.py</code></dt>
+              <dd>
+                Read settings and ask Wikimedia for data. Save a copy so we
+                don’t have to ask again.
+              </dd>
+            </div>
+            <div>
+              <dt>
+                <code>ingest.py</code><br /><code>candidates.py</code
+                ><br /><code>history.py</code>
+              </dt>
+              <dd>
+                Get the daily rankings, choose pages worth checking and fetch
+                their earlier counts.
+              </dd>
+            </div>
+            <div>
+              <dt><code>features.py</code><br /><code>events.py</code></dt>
+              <dd>
+                Measure jumps and group pages that may be related. This is the
+                source of the homepage stories.
+              </dd>
+            </div>
+            <div>
+              <dt><code>export.py</code></dt>
+              <dd>
+                Write the archive into small data files the website can read.
+              </dd>
+            </div>
+            <div>
+              <dt><code>forward.py</code><br /><code>tournament.py</code></dt>
+              <dd>
+                A separate experiment. Collect a longer history for 240 pages,
+                then train and compare ways to predict the next day.
+              </dd>
+            </div>
+            <div>
+              <dt><code>followup.py</code></dt>
+              <dd>
+                Recreate the winning predictions, check that the score matches
+                the experiment and save the estimates beside the real counts.
+              </dd>
+            </div>
+          </dl>
+          <details>
+            <summary>Where are the other ML experiments?</summary>
+            <p>
+              <code>panel.py</code> prepares an older dataset.
+              <code>tournament_neural.py</code> builds two neural networks for
+              comparison. <code>lab.py</code> starts a chosen experiment.
+            </p>
+            <p>
+              <code>label_lab.py</code> and <code>semantics.py</code> test how
+              well a model can predict labels. <code>anomaly_lab.py</code> tests
+              ways to spot unusual traffic. <code>local.py</code> and
+              <code>replay.py</code> run the earlier archive experiment. Those
+              results are separate from the film follow-up.
+            </p>
+            <p>
+              One confusing name: <code>models.py</code> describes the fields we
+              expect in API responses. It isn’t where LightGBM learns.
+            </p>
+          </details>
+          <h3>Where do the results go?</h3>
+          <dl class="filelist">
+            <div>
+              <dt><code>data/wikipulse.duckdb</code></dt>
+              <dd>
+                A database file containing the archive’s rankings, article
+                histories and jumps.
+              </dd>
+            </div>
+            <div>
+              <dt><code>data/lab/forward.parquet</code></dt>
+              <dd>
+                A table saved on disk for the newer prediction experiment. We’ll
+                open it in cell 1.
+              </dd>
+            </div>
+            <div>
+              <dt><code>data/models/lab/</code></dt>
+              <dd>Saved models. These contain what the programs learned.</dd>
+            </div>
+            <div>
+              <dt><code>data/reports/lab/forward/</code></dt>
+              <dd>
+                <code>forecast.json</code> holds the scores.
+                <code>followup.json</code> holds individual predictions and
+                answers.
+              </dd>
+            </div>
+            <div>
+              <dt><code>web/scripts/generate-bootstrap.mjs</code></dt>
+              <dd>
+                Prepares the daily editions and copies matching predictions into
+                the local reader. For this film the file is
+                <code>web/public/data/after/hexed-2026-film.json</code>.
+              </dd>
+            </div>
+            <div>
+              <dt>
+                <code>web/src/App.tsx</code><br /><code
+                  >web/src/Reader.tsx</code
+                >
+              </dt>
+              <dd>
+                The first draws the homepage, search and filters. The second
+                draws individual stories, charts, follow-ups and comparisons.
+              </dd>
+            </div>
+          </dl>
+          <p class="answer">
+            <b>Why the site looks like a presentation:</b> Python did the work
+            before you arrived. The browser opens saved files. Changing a filter
+            doesn’t retrain the model or contact Wikipedia.
+          </p>
+        </section>
+        <section id="api">
+          <div class="tag">02 · One request and one answer</div>
+          <h2>Do I need an API key?</h2>
+          <p>
+            <b>No key is used for these public Wikipedia pageview requests.</b>
+            An API is a way for one program to ask another program for
+            information. Here the request says, “Give me the views for this page
+            between these dates.”
+          </p>
+          <p>
+            To download new data, our Python client requires
+            <code>WIKIPULSE_CONTACT</code> in the local <code>.env</code> file
+            or environment. That’s a real contact address, not a password. The
+            client sends it to Wikimedia in the request’s
+            <code>User-Agent</code> field so they can identify the program. You
+            don’t need it to browse the saved archive or run the offline
+            notebook.
+          </p>
+          <h3>First request: which pages were popular?</h3>
+          <p>
+            For each completed day we collect, we ask for the top 1,000 pages on
+            English Wikipedia. Here’s one real entry from November 27, shortened
+            to the fields we care about.
+          </p>
+          <pre
+            class="tree"
+            tabindex="0"
+            aria-label="One record from the November 27 top list"
+          >
+{
+  "article": "Hexed_(2026_film)",
+  "views": 52968,
+  "rank": 39
+}</pre>
+          <p>
+            This format is called <b>JSON</b>. Read it like a form: the film’s
+            article was number 39 that day and had 52,968 pageviews. One reader
+            can open a page more than once. Views are not unique people.
+          </p>
+          <h3>Second request: what happened before that?</h3>
+          <p>
+            One big number doesn’t tell us if a page is growing. We ask for
+            daily counts for selected pages. For <i>Hexed</i>, here’s what the
+            end of that history looks like.
+          </p>
+          <div class="scroll">
+            <table>
+              <caption>
+                One row = one article on one day
+              </caption>
+              <thead>
+                <tr>
+                  <th>Article</th>
+                  <th>Day in 2026</th>
+                  <th>Views</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Hexed</td>
+                  <td>Nov 25</td>
+                  <td>55,545</td>
+                </tr>
+                <tr>
+                  <td>Hexed</td>
+                  <td>Nov 26</td>
+                  <td>50,949</td>
+                </tr>
+                <tr>
+                  <td>Hexed</td>
+                  <td>Nov 27</td>
+                  <td>52,968</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <details>
+            <summary>Show me the API addresses and Python call</summary>
+            <p>
+              These links go to Wikimedia, not the local website. Opening them
+              sends a new request.
+            </p>
+            <ul>
+              <li>
+                <a
+                  target="_blank"
+                  rel="noopener"
+                  href="https://wikimedia.org/api/rest_v1/metrics/pageviews/top/en.wikipedia/all-access/2026/11/27"
+                  >Top pages for November 27</a
+                >
+              </li>
+              <li>
+                <a
+                  target="_blank"
+                  rel="noopener"
+                  href="https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/Hexed_%282026_film%29/daily/20261125/20261127"
+                  >Daily views for Hexed, November 25–27</a
+                >
+              </li>
+            </ul>
+            <p>
+              Here is the request using the project’s own Python client. This
+              optional example is separate from the offline notebook.
+            </p>
+            <pre
+              class="tree"
+              tabindex="0"
+            ><code id="api-example">from datetime import date
+from wikipulse.config import Settings
+from wikipulse.client import WikimediaClient
+
+client = WikimediaClient(Settings())
+reply = client.fetch_article_daily(
+    "Hexed_(2026_film)",
+    date(2026, 11, 25),
+    date(2026, 11, 27),
+)
+for row in reply.items:
+    print(row.date, row.views)</code></pre>
+            <p>
+              <code>en.wikipedia</code> means English Wikipedia.
+              <code>all-access</code> includes desktop, mobile web and apps.
+              <code>user</code> asks for traffic classified as user views rather
+              than known spiders or automated traffic. This isn’t a guarantee
+              that every visit was human.
+            </p>
+          </details>
+          <details>
+            <summary>Do we get names, news or personal information?</summary>
+            <p>
+              No reader names or personal browsing histories come with these
+              counts. We also get article summaries and, when available, edit
+              data. Wikidata helps us find descriptions and corresponding pages
+              in other languages.
+            </p>
+            <p>
+              In a separate experiment we checked desktop share, editing
+              activity and whether interest rose in another language. A link to
+              a news story comes from separate research. None of these tells us
+              exactly why someone opened Wikipedia.
+            </p>
+          </details>
+          <h3>What does our code do with the reply?</h3>
+          <ol>
+            <li>
+              <b>Check it.</b> The program expects fields like the article
+              title, date and a non-negative view count.
+            </li>
+            <li>
+              <b>Choose pages.</b> Examples include pages new to the top list
+              after 28 days away, pages climbing at least 100 ranks and pages
+              with a recent spike. The default limit is 200 candidates per day.
+            </li>
+            <li>
+              <b>Save the history.</b> We store a count against an article and a
+              date. A missing count means “not recorded,” not zero.
+            </li>
+            <li>
+              <b>Use it in two different ways.</b> Compare the count with
+              earlier days to find a jump. Separately, use past examples to
+              learn how to predict a later count.
+            </li>
+          </ol>
+        </section>
+        <section id="days">
+          <div class="tag">03 · How much data?</div>
+          <h2>Is it 28 days, a year or two years?</h2>
+          <p>
+            It depends on the question. Think of a two-year diary. You can own
+            the whole diary, read just the last four weeks, and still look up
+            what happened on this date last year.
+          </p>
+          <dl class="filelist">
+            <div>
+              <dt>28 days before the date</dt>
+              <dd>
+                The homepage rule looks back four weeks to work out what’s usual
+                for a page. For November 27, that means October 30 through
+                November 26. Today’s jump is not included.
+              </dd>
+            </div>
+            <div>
+              <dt>28 points on the chart</dt>
+              <dd>
+                The little chart <b>includes</b> the selected day. Here it shows
+                October 31 through November 27. It’s a display choice, not the
+                training period.
+              </dd>
+            </div>
+            <div>
+              <dt>400 days back</dt>
+              <dd>
+                By default, the program can request history starting 400 days
+                before the selected date. A page may have less. The archived
+                <i>Hexed</i> chart contains 124 recorded days.
+              </dd>
+            </div>
+            <div>
+              <dt>One year ago</dt>
+              <dd>
+                When available, last year’s count is one clue for the forecast.
+                It helps check for repeating patterns. It doesn’t mean every
+                page has a year of history.
+              </dd>
+            </div>
+            <div>
+              <dt>91 editions</dt>
+              <dd>
+                August 29 to November 27, 2026. These are the dates you can
+                browse on the homepage, not the oldest dates in the database.
+              </dd>
+            </div>
+            <div>
+              <dt>730 calendar days</dt>
+              <dd>
+                The separate forecast study covers December 12, 2024 to December
+                11, 2026, across 240 selected pages. Not every page has a count
+                for every day.
+              </dd>
+            </div>
+            <div>
+              <dt>One day ahead</dt>
+              <dd>
+                Each prediction is for the next day only. The test repeats this
+                14 times, using each newly available count for the following
+                guess.
+              </dd>
+            </div>
+          </dl>
+          <details>
+            <summary>How many records are actually on this machine?</summary>
+            <p>
+              <b>Daily archive:</b> 90,987 ranking entries and 543,805 daily
+              view counts for 4,645 pages in the database. Of those pages, 2,092
+              appear in the reader, with 3,197 recorded spikes grouped into
+              2,916 stories.
+            </p>
+            <p>
+              <b>Newer study:</b> 165,756 observed counts for 240 pages. The
+              final full model trained on a sample of 59,111 examples, not on
+              every row. We kept 24 entire pages out of model fitting to see how
+              it handled unfamiliar titles.
+            </p>
+            <p>
+              <b>Older study:</b> 4,012,930 counts for 5,000 English pages
+              across 803 days in 2015–2017. This separate benchmark includes
+              automated traffic. It’s not four million rows of recent user data.
+              Don’t add the three collections together as if they were one
+              training set.
+            </p>
+          </details>
+        </section>
+        <section id="rules">
+          <div class="tag">04 · Ordinary code</div>
+          <h2>How does a page reach the homepage?</h2>
+          <p>
+            A <b>spike</b> is a sudden rise compared with what’s normal for that
+            page. The program finds the middle count from recent days, adjusts
+            for the weekday, then checks how big the jump is compared with the
+            page’s usual ups and downs.
+          </p>
+          <p>
+            On November 27, Alice Walker’s page got <b>84,827 views</b>. Its
+            usual level was <b>692</b>. Here’s the calculation behind “Most
+            extra views.”
+          </p>
+          <div class="box">
+            <h3>Try the homepage rule</h3>
+            <label for="usual"
+              >Change the usual count:
+              <output id="usual-value" for="usual">692</output></label
+            ><input id="usual" type="range" min="1" max="84827" value="692" />
+            <p id="extra" aria-live="polite">
+              84,827 − 692 = 84,135 extra views
+            </p>
+            <div class="row">
+              <span id="ratio">122.6 times usual</span
+              ><button type="button" class="secondary" id="reset">Reset</button>
+            </div>
+          </div>
+          <p>
+            <b>This subtraction isn’t ML.</b> We chose the formula. The program
+            follows it. The same goes for sorting the list and drawing the
+            charts.
+          </p>
+          <details>
+            <summary>What exactly counts as a spike?</summary>
+            <p>
+              The default rule requires at least 1,000 views and a score of at
+              least 3. The score, called a <b>robust z-score</b>, measures how
+              far today is above normal in units of typical variation. It does
+              <b>not</b> mean “three times as many views.”
+            </p>
+            <p>
+              After detection, the program compares titles, words in article
+              text and recent traffic to suggest related stories. Pages rising
+              together may be connected, but that does not prove a shared cause.
+            </p>
+          </details>
+        </section>
+        <section id="clicks">
+          <div class="tag">05 · Follow along on the real website</div>
+          <h2>Which button shows the prediction?</h2>
+          <p>
+            Open the site in a second tab. The button is called
+            <b>Follow-ups ↗</b>, not “Tomorrow.” It filters the list to pages
+            with a saved follow-up. You still need to open a story.
+          </p>
+          <ol class="steps">
+            <li>
+              <a
+                target="_blank"
+                rel="noopener"
+                href="http://127.0.0.1:4173/d/2026-11-27"
+                >Open the November 27 edition ↗</a
+              >. Scroll down to <b>On the rise</b>, below the large dark card.
+            </li>
+            <li>
+              Choose <b>Follow-ups ↗</b> beside the topic filters. On a phone,
+              swipe the row of topics to the left to reach the last button.
+              <figure>
+                <div class="shot" tabindex="0">
+                  <img
+                    src="guide-filters.png"
+                    width="2000"
+                    height="200"
+                    alt="On the rise filters. Follow-ups is the dark selected button next to With sources."
+                  />
+                </div>
+                <figcaption>
+                  The actual filter row after selecting Follow-ups.
+                  <a
+                    href="http://127.0.0.1:4173/d/2026-11-27?topic=follow"
+                    target="_blank"
+                    rel="noopener"
+                    >Open that exact view ↗</a
+                  >
+                </figcaption>
+              </figure>
+            </li>
+            <li>
+              Look back at the large card above the filters. It now says
+              <b>Hexed (2026 film)</b>. Choose <b>Explore the story ↗</b>.
+              <figure>
+                <div class="shot story" tabindex="0">
+                  <img
+                    src="guide-story.png"
+                    width="874"
+                    height="265"
+                    alt="Hexed story card with the green Explore the story button under the title."
+                  />
+                </div>
+                <figcaption>
+                  The 52,968 on this card is what happened on November 27, not a
+                  forecast.
+                </figcaption>
+              </figure>
+            </li>
+            <li>
+              Scroll down to <b>Did the attention last?</b> Below the dots and
+              bars, open <b>Expected and recorded counts</b>. Read
+              <b>Estimate</b> for the model’s guess and <b>Actual</b> for
+              Wikipedia’s answer.
+            </li>
+          </ol>
+          <a
+            class="button"
+            target="_blank"
+            rel="noopener"
+            href="http://127.0.0.1:4173/e/20261127-f5f1585e05be?focus=hexed-2026-film"
+            >Go straight to the Hexed story ↗</a
+          >
+          <h3>Read one row here</h3>
+          <p>
+            This example uses the same 14 saved results as the site. Pick
+            another date to see how the model did. This changes the row, not the
+            model.
+          </p>
+          <div class="box">
+            <div class="row">
+              <label for="day"><b>Day being predicted</b></label
+              ><select id="day"></select>
+            </div>
+            <div id="example" aria-live="polite">
+              <div class="chartkey">
+                <div>Estimate<b id="guess"></b></div>
+                <div>Actual<b id="real"></b></div>
+                <div>Missed by<b id="miss"></b></div>
+              </div>
+              <svg
+                class="bar"
+                viewBox="0 0 560 54"
+                role="img"
+                aria-label="Expected range, estimate and actual views for the selected date"
+              >
+                <path d="M0 27H560" stroke="#d4d6df" stroke-width="2" />
+                <rect id="band" y="11" height="32" rx="5" fill="#c6c6ff" />
+                <path id="tick" stroke="#192036" stroke-width="3" />
+                <circle
+                  id="point"
+                  cy="27"
+                  r="8"
+                  fill="#156354"
+                  stroke="white"
+                  stroke-width="2"
+                />
+              </svg>
+              <p id="range"></p>
+              <p class="small" id="prior"></p>
+            </div>
+          </div>
+          <p>
+            The pale bar runs from <b>Lower</b> to <b>Upper</b>. The dark line
+            is the estimate. The dot is the actual count. Try December 1: views
+            dropped much faster than expected.
+          </p>
+          <div class="notice">
+            <b>Why it’s missing on some pages:</b> only 160 of the 2,092 archive
+            pages also belonged to the 240-page study. The homepage stops at
+            November 27. Follow-ups run from November 28 through December 11.
+            There is no live forecast for the day after you open the site.
+          </div>
+          <details>
+            <summary>What do the other buttons do?</summary>
+            <ul>
+              <li>
+                <b>Search the archive</b> or <kbd>/</kbd>: type <b>Hexed</b> and
+                press Enter. The
+                <a
+                  href="http://127.0.0.1:4173/a/hexed-2026-film"
+                  target="_blank"
+                  rel="noopener"
+                  >article history ↗</a
+                >
+                has the same follow-up farther down.
+              </li>
+              <li>
+                <b>← / →</b>, the date and <b>Replay</b>: browse past editions.
+                Replay moves through saved dates, not future predictions.
+              </li>
+              <li>
+                <b>Most extra views</b>, <b>Biggest multiple</b> and
+                <b>Most viewed</b>: change how pages are ranked. Topic buttons
+                narrow the list.
+              </li>
+              <li>
+                <b>With sources ↗</b>: show pages with a possible news
+                connection. A link isn’t proof of what caused the rise.
+              </li>
+              <li>
+                <b>Compare top two ↗</b> on the unfiltered list or
+                <b>Compare with…</b> on a page: compare recorded counts.
+                <b>Add a third page</b> adds another line. Scaling each peak to
+                100% compares timing instead of size.
+              </li>
+              <li>
+                <b>7D, 28D, 90D, 365D, All</b>: choose how much recorded history
+                to draw. These controls don’t change how the model was trained.
+                Some article charts also show an older saved estimate for the
+                day you inspect.
+              </li>
+            </ul>
+          </details>
+        </section>
+        <section id="code">
+          <div class="tag">06 · A beginner’s Python notebook</div>
+          <h2>Can we train a small model ourselves?</h2>
+          <p>
+            Yes. We’ll give <b>LightGBM</b> just two clues: yesterday’s views
+            and the views seven days ago. We’ll ask it for one number: the next
+            day’s views. Predicting a number is called <b>regression</b>.
+          </p>
+          <p>
+            Each dark box is a <b>cell</b>, a small piece of Python. The green
+            box shows its saved output. Read from top to bottom. Later cells
+            reuse earlier variables.
+          </p>
+          <div class="notice green">
+            <b>This little model is for learning.</b> It really trains, but it
+            isn’t the full model on the website. Cell 6 opens the exact saved
+            website result so you can see the difference.
+          </div>
+          <p class="small">
+            No Jupyter setup? The Python file contains the same six cells and
+            runs in the existing project environment.
+          </p>
+          <div class="row">
+            <button id="download" type="button">
+              Download notebook (.ipynb)</button
+            ><button type="button" class="secondary" id="script">
+              Download Python (.py)</button
+            ><a href="#scores">Skip to results ↓</a>
+          </div>
+          <details>
+            <summary>How do I run it?</summary>
+            <p>
+              <b>Quickest way:</b> save the Python download as
+              <code>WikiPulse-first-forecast.py</code> in the
+              <code>wikipulse/</code> folder. Open a terminal in that folder and
+              run:
+            </p>
+            <pre class="tree" tabindex="0">
+pipeline/.venv/bin/python WikiPulse-first-forecast.py</pre>
+            <p>
+              <b>Notebook option:</b> save the notebook inside
+              <code>wikipulse/notebooks/</code>. Open it in your notebook editor
+              and select a Python kernel with pandas, a Parquet reader and
+              LightGBM. Run the cells in order with <kbd>Shift</kbd> +
+              <kbd>Enter</kbd>. The local pipeline environment has the libraries
+              but not the Jupyter kernel, so use the Python download if you
+              don’t have one set up.
+            </p>
+            <p>
+              Use your local copy of this project. The notebook reads
+              <code>data/lab/forward.parquet</code> and
+              <code>data/reports/lab/forward/followup.json</code>. The download
+              contains code and example outputs, not the datasets. It doesn’t
+              need Wikipedia access and doesn’t overwrite any model.
+            </p>
+            <p>
+              The existing <code>01_archive.ipynb</code> explores the database.
+              <code>02_models.ipynb</code> reads earlier model reports. This
+              short example trains a fresh model instead.
+            </p>
+          </details>
+          <article class="cell">
+            <div class="row"><h3>In [1] · Open the saved data</h3></div>
+            <pre tabindex="0"><code>from pathlib import Path
+import pandas as pd
+
+root = Path.cwd()
+if root.name == "notebooks":
+    root = root.parent
+
+file = root / "data/lab/forward.parquet"
+df = pd.read_parquet(file)
+print(df.columns.tolist())
+print(len(df))</code></pre>
+            <span class="out">Out [1]</span>
+            <pre class="result">
+['article', 'day', 'views']
+165756</pre>
+            <div class="text">
+              <p>
+                <code>pandas</code> is a Python tool for tables. We call it
+                <code>pd</code> for short. <code>df</code> is our table. It has
+                three columns and 165,756 rows. One row is one article on one
+                date.
+              </p>
+            </div>
+          </article>
+          <article class="cell">
+            <div class="row"><h3>In [2] · Put days in order</h3></div>
+            <pre tabindex="0"><code>views = df.pivot(
+    index="day", columns="article", values="views"
+)
+views.index = pd.to_datetime(views.index)
+views = views.asfreq("D")
+film = "Hexed_(2026_film)"
+print(views.shape)
+print(int(views.loc["2026-11-27", film]))</code></pre>
+            <span class="out">Out [2]</span>
+            <pre class="result">
+(730, 240)
+52968</pre>
+            <div class="text">
+              <p>
+                Now each row is one calendar day, and each column is one page.
+                <code>asfreq("D")</code> keeps gaps in the calendar. A missing
+                Tuesday shouldn’t make Monday look like yesterday on Wednesday.
+              </p>
+            </div>
+          </article>
+          <article class="cell">
+            <div class="row"><h3>In [3] · Make clues and answers</h3></div>
+            <pre tabindex="0"><code>rows = pd.DataFrame({
+    "yesterday": views.shift(1).stack(),
+    "last_week": views.shift(7).stack(),
+    "actual": views.stack(),
+}).dropna()
+
+example = (pd.Timestamp("2026-11-28"), film)
+print(rows.loc[example].astype(int).tolist())</code></pre>
+            <span class="out">Out [3]</span>
+            <pre class="result">[52968, 14284, 51610]</pre>
+            <div class="text">
+              <p>
+                <code>shift(1)</code> moves a count down one day.
+                <code>shift(7)</code> does the same for a week.
+                <code>stack()</code> puts the pages back into rows.
+                <code>dropna()</code> skips examples missing a required value.
+              </p>
+              <p>
+                Read the result as: <b>52,968 yesterday</b> and
+                <b>14,284 last week</b> are the two clues, called
+                <b>features</b>. The third number, <b>51,610</b>, is the answer,
+                called the <b>target</b>. We must not pass it in as a clue.
+              </p>
+            </div>
+          </article>
+          <article class="cell">
+            <div class="row"><h3>In [4] · Train LightGBM</h3></div>
+            <pre tabindex="0"><code>from lightgbm import LGBMRegressor
+
+train = rows.loc[:"2026-11-13"]
+test = rows.loc["2026-11-28":]
+clues = ["yesterday", "last_week"]
+X = train[clues]
+y = train["actual"]
+
+model = LGBMRegressor(
+    n_estimators=40, objective="regression_l1",
+    n_jobs=1, verbosity=-1, random_state=42,
+    force_col_wise=True,
+)
+model.fit(X, y)
+print(len(train), len(test))</code></pre>
+            <span class="out">Out [4]</span>
+            <pre class="result">156799 3359</pre>
+            <div class="text">
+              <p>
+                <b>This is where learning happens:</b>
+                <code>model.fit(X, y)</code>. The capital <code>X</code> holds
+                the clues. The lowercase <code>y</code> holds the matching
+                answers. The model studies 156,799 earlier examples. The 3,359
+                later ones are its test.
+              </p>
+              <p>
+                LightGBM learns a series of questions with yes/no branches,
+                called <b>decision trees</b>. One might ask whether yesterday’s
+                traffic was above a certain number. The program chooses the
+                cutoffs from the examples. Later trees try to correct earlier
+                mistakes. This is called <b>boosting</b>.
+              </p>
+              <p>
+                Here we ask for 40 trees and tell it to care about the size of a
+                miss. We leave November 14–27 out of training, matching the gap
+                the full experiment uses to set its likely ranges.
+              </p>
+            </div>
+          </article>
+          <article class="cell">
+            <div class="row"><h3>In [5] · Make guesses and check them</h3></div>
+            <pre tabindex="0"><code>pred = pd.Series(
+    model.predict(test[clues]), index=test.index
+)
+actual = test["actual"]
+miss = (pred - actual).abs()
+copy_miss = (test["yesterday"] - actual).abs()
+
+print("Film guess:", round(pred.loc[example]))
+print("Film actual:", int(actual.loc[example]))
+print("Model MAE:", round(miss.mean(), 2))
+print("Copy MAE:", round(copy_miss.mean(), 2))</code></pre>
+            <span class="out">Out [5]</span>
+            <pre class="result">
+Film guess: 30207
+Film actual: 51610
+Model MAE: 796.43
+Copy MAE: 907.65</pre>
+            <div class="text">
+              <p>
+                <code>predict</code> gets the two clues, not the answer. Only
+                after guessing do we look at <code>actual</code>.
+                <code>abs()</code> makes a miss positive whether the guess was
+                high or low. <code>mean()</code> averages those misses.
+              </p>
+              <p>
+                The small model was badly wrong for this film. Across the whole
+                test it still missed by less than copying yesterday. One good or
+                bad example can’t tell us how the model usually performs.
+              </p>
+            </div>
+          </article>
+          <article class="cell">
+            <div class="row">
+              <h3>In [6] · Read the website’s prediction</h3>
+            </div>
+            <pre tabindex="0"><code>import json
+
+folder = root / "data/reports/lab/forward"
+report = json.loads(
+    (folder / "followup.json").read_text()
+)
+first = report["pages"][film][0]
+print(first["day"])
+print(first["expected"], first["actual"])
+print(first["lower"], first["upper"])</code></pre>
+            <span class="out">Out [6]</span>
+            <pre class="result">
+2026-11-28
+49650 51610
+37028 66575</pre>
+            <div class="text">
+              <p>
+                This cell <b>reads</b> the answer saved by
+                <code>followup.py</code>. It does not train anything. This is
+                why the number here matches the site, while the small model in
+                cell 5 gives a different number.
+              </p>
+            </div>
+          </article>
+        </section>
+        <section id="scores">
+          <div class="tag">07 · The full experiment</div>
+          <h2>What does the real forecast use?</h2>
+          <p>
+            The website’s follow-up uses <b>32 clues</b> instead of two. You can
+            find their names in <code>_GROUPS</code> in
+            <code>tournament.py</code>. Here’s what the groups mean.
+          </p>
+          <dl class="filelist">
+            <div>
+              <dt>14 · Recent history</dt>
+              <dd>
+                Yesterday’s level, earlier counts, the middle count on matching
+                weekdays and how much views move around.
+              </dd>
+            </div>
+            <div>
+              <dt>4 · After a jump</dt>
+              <dd>
+                How recently views peaked, how far they fell, when they last
+                doubled and how the trend changed.
+              </dd>
+            </div>
+            <div>
+              <dt>4 · Longer patterns</dt>
+              <dd>
+                Comparisons with 13 weeks ago, 52 weeks ago and the same date
+                last year, including changes around that date.
+              </dd>
+            </div>
+            <div>
+              <dt>8 · Calendar</dt>
+              <dd>
+                The weekday, time of year, day of the month and closeness to
+                selected US holidays. These are known in advance.
+              </dd>
+            </div>
+            <div>
+              <dt>2 · Other articles</dt>
+              <dd>
+                How traffic changed last week for pages with a similar subject
+                or the same first word in their title.
+              </dd>
+            </div>
+          </dl>
+          <p>
+            Instead of guessing the count directly, the full model learns how
+            traffic changes from yesterday. The code turns that change back into
+            views. It combines two models: <b>70% LightGBM and 30% XGBoost</b>.
+            A combination like this is called an <b>ensemble</b>.
+          </p>
+          <details>
+            <summary>How can I recognize this in the real code?</summary>
+            <p>
+              In <code>tournament.py</code>, <code>_rows</code> builds the clues
+              and <code>_predict</code> fits models.
+              <code>_select</code> compares methods on earlier dates.
+              <code>followup.py</code> repeats the selected recipe for the
+              reader.
+            </p>
+            <p>
+              The training target is the difference between two compressed
+              counts: <code>log1p(today) − log1p(yesterday)</code>. This makes a
+              change from 100 to 200 look more like a change from 10,000 to
+              20,000. Both roughly double.
+            </p>
+            <p>
+              For the newer study, there were 3,360 possible test rows. A row
+              needed the actual count for scoring, both recent clues from cell
+              3, at least three matching weekdays and at least 21 recorded days
+              in the prior 28. One row didn’t qualify. The full model also
+              samples training rows and reserves some pages, unlike the small
+              lesson model.
+            </p>
+          </details>
+          <h3>How did we keep tomorrow hidden?</h3>
+          <ol>
+            <li>
+              <b>Practice and choose.</b> Train on earlier dates. Try different
+              settings on three later 14-day blocks between October 3 and
+              November 13. This is <b>validation</b>.
+            </li>
+            <li>
+              <b>Set the range.</b> Fit the chosen recipe through November 13.
+              Check its misses on November 14–27 to decide how wide the expected
+              range should be. This is <b>calibration</b>.
+            </li>
+            <li>
+              <b>Test.</b> Score November 28 to December 11. For each date, use
+              only earlier counts. November 28’s actual views can help predict
+              November 29, never November 28 itself.
+            </li>
+          </ol>
+          <p>
+            We are making <b>14 separate one-day predictions</b> per page where
+            enough history exists. We’re not claiming we knew all 14 answers two
+            weeks ahead.
+          </p>
+          <h3>Did learning beat an easy guess?</h3>
+          <p>
+            Our easy guess, or <b>baseline</b>, is “tomorrow will be the same as
+            today.” For the film on November 28 it won: it missed by 1,358
+            views. The full model missed by 1,960. Now look at all 3,359 test
+            rows.
+          </p>
+          <div class="scroll">
+            <table>
+              <caption>
+                Average miss in views (MAE) · lower is better
+              </caption>
+              <thead>
+                <tr>
+                  <th>Method</th>
+                  <th>Views off</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Copy yesterday</td>
+                  <td>907.65</td>
+                </tr>
+                <tr>
+                  <td>Two-clue notebook model</td>
+                  <td>796.43</td>
+                </tr>
+                <tr>
+                  <td>Full website follow-up</td>
+                  <td>700.43</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="notice green">
+            <b>22.8% less error than copying yesterday.</b> That is a reduction
+            in the average size of a mistake. It is not a percentage of correct
+            answers.
+          </div>
+          <details>
+            <summary>What do MAE, RMSE, WAPE and coverage mean?</summary>
+            <p>
+              <b>MAE · 700 views.</b> Mean absolute error. If two guesses miss
+              by 10 and 30, the average miss is 20. This is the main score used
+              to pick the forecast.
+            </p>
+            <p>
+              <b>RMSE · 4,271 views.</b> Root mean squared error. Square the
+              misses, average them, then take the square root. This makes very
+              large mistakes count more. The much larger score warns us that a
+              few surprises hurt badly.
+            </p>
+            <p>
+              <b>WAPE · 21.0%.</b> Total absolute misses divided by total actual
+              views. This measures the size of the misses compared with the
+              amount of traffic.
+            </p>
+            <p>
+              <b>Range coverage · 82.5%.</b> We aimed for 80% of actual counts
+              to land between the lower and upper estimates. On big jumps, only
+              38.8% landed inside. The range is less dependable when news
+              breaks.
+            </p>
+          </details>
+          <details>
+            <summary>What else did we compare?</summary>
+            <p>
+              We also tried last week’s count, a typical weekday, a method that
+              smooths recent history, CatBoost, and two neural networks called
+              GRU and N-BEATS. The two-model combination did best on the newer
+              test by average miss.
+            </p>
+            <p>
+              On the separate older sample, the combination missed by about 697
+              views versus 916 for copying yesterday, a 23.9% reduction on
+              68,461 test rows. The older data includes automated traffic and an
+              incomplete final day. These results don’t guarantee the same
+              performance next month.
+            </p>
+          </details>
+        </section>
+        <section id="labels">
+          <div class="tag">08 · Different questions, different models</div>
+          <h2>What were my 300+ labels for?</h2>
+          <p>
+            The forecast never needed you to type tomorrow’s views. We already
+            had those answers from Wikipedia. Your labels answered a different
+            question: <b>what kind of jump does this look like?</b>
+          </p>
+          <p>
+            Predicting a category is called <b>classification</b>. The three
+            choices in <code>labels/labels.csv</code> were:
+          </p>
+          <ul>
+            <li><b>Event:</b> an unexpected announcement or an earthquake.</li>
+            <li>
+              <b>Recurring:</b> a scheduled return like Christmas or a World
+              Cup. Two busy days of the same news story are not automatically a
+              repeat.
+            </li>
+            <li>
+              <b>Noise:</b> traffic that doesn’t represent the interest we’re
+              trying to measure, such as confirmed artificial activity. Not
+              knowing why a page rose is not proof of noise.
+            </li>
+          </ul>
+          <p>
+            Of 353 saved labels, 316 matched the current archive. We developed
+            the model using 170 earlier examples and checked 146 later ones.
+          </p>
+          <h3>How does a model read a title?</h3>
+          <p>
+            “Lionel Messi” and “Cristiano Ronaldo” share no words, but both
+            relate to football. We used <b>MiniLM</b>, a model already trained
+            on text. It turns a title into a list of numbers, called an
+            <b>embedding</b>. Related titles can have similar lists.
+          </p>
+          <p>
+            We trained a small classifier on those number lists and your labels.
+            But a player can trend because of a scheduled match or an unexpected
+            announcement. A title alone can’t tell us which happened.
+          </p>
+          <div class="scroll">
+            <table>
+              <caption>
+                Correct answers on the 146 later examples
+              </caption>
+              <thead>
+                <tr>
+                  <th>Your label</th>
+                  <th>Always guess event</th>
+                  <th>Title model</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Event</td>
+                  <td>131 of 131</td>
+                  <td>118 of 131</td>
+                </tr>
+                <tr>
+                  <td>Recurring</td>
+                  <td>0 of 11</td>
+                  <td>4 of 11</td>
+                </tr>
+                <tr>
+                  <td>Noise</td>
+                  <td>0 of 4</td>
+                  <td>1 of 4</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            The model got 123 of 146 right: <b>84.2% accuracy</b>. Always saying
+            “event” got 89.7%, but found no repeats or noise. The model did
+            catch some, yet missed most of them.
+            <b>It doesn’t decide which stories the public sees.</b>
+          </p>
+          <details>
+            <summary>What do precision, recall and F1 tell us?</summary>
+            <p>
+              <b>Precision:</b> the model said “recurring” 18 times. Only 4 were
+              right. <b>Recall:</b> you marked 11 examples recurring. The model
+              found 4.
+            </p>
+            <p>
+              <b>F1</b> combines those two scores. <b>Macro F1</b> gives each
+              category equal weight, even the rare ones. The title model scored
+              0.530, compared with 0.365 for the earlier model. Only two noise
+              examples came before the test. We’ve examined these dates before,
+              so fresh labels would give a more reliable check.
+            </p>
+          </details>
+          <details>
+            <summary>Does the model tell us why a story is trending?</summary>
+            <p>
+              No. A sport is a subject. A final is a possible trigger. A
+              tournament returning every four years is a schedule. Three days of
+              high traffic could be one continuing story. We keep those ideas
+              separate.
+            </p>
+            <p>
+              News links come from separate research. A headline model also
+              tried picking one of 11 possible triggers and agreed with
+              suggested tags on 63% of 108 examples. This checks agreement with
+              research notes, not the real reasons people visited.
+            </p>
+          </details>
+          <details>
+            <summary>
+              Could ML find unusual traffic instead of the homepage rule?
+            </summary>
+            <p>
+              That’s called <b>anomaly detection</b>. We tested whether views
+              were much higher than predicted. We also tried Isolation Forest,
+              which looks for patterns that stand apart from other days.
+            </p>
+            <p>
+              To test them, we inserted 995 artificial rises into real traffic.
+              The combined detector raised new alerts for 198, compared with 39
+              for the simple rule. “New” means it wasn’t already flagging that
+              time window. These are controlled tests, not proof that the alerts
+              identify real news. The homepage still uses the rule.
+            </p>
+          </details>
+          <div class="notice">
+            <h3>Explain it in your own words</h3>
+            <p>
+              “I collect daily Wikipedia pageviews. A rule finds unusually large
+              jumps. I train a model on older counts to predict the next day,
+              then compare its guess with the real count. I also use human
+              labels to test whether a different model can tell types of jumps
+              apart.”
+            </p>
+          </div>
+          <div class="row">
+            <a href="#start">Back to the beginning ↑</a
+            ><a href="#clicks">Find the forecast again</a>
+          </div>
+        </section>
+        <section id="live">
+          <div class="tag">09 · Proposal · Not running on a server yet</div>
+          <h2>What could WikiPulse tell me tomorrow?</h2>
+          <p class="lede">
+            Imagine opening the site tonight and seeing ten Wikipedia pages that
+            might take off tomorrow. Come back two days later and you can see
+            which predictions were right, which were wrong, and what the model
+            missed entirely.
+          </p>
+          <div class="notice green">
+            <b
+              >Yes, your server could keep collecting data while your laptop is
+              off.</b
+            >
+            It would need to run scheduled jobs and keep files between restarts.
+            A host that only serves HTML can display the results, but another
+            machine would have to do the collecting and predicting.
+          </div>
+          <p>
+            The existing archive uses recorded Wikipedia counts. What’s missing
+            is a public record that we made a prediction <b>before</b> the day
+            happened. That’s the first thing I’d build. I’d keep the historical
+            experiments in a separate section called <b>Replay</b>.
+          </p>
+          <p class="small">
+            <a href="#real-dates">How the dates work</a> ·
+            <a href="#ideas">Five proposed features</a> ·
+            <a href="#server">How the server runs</a> ·
+            <a href="#proof">How to prove it works</a> ·
+            <a href="#inspiration">Other projects</a>
+          </p>
+          <h3 id="real-dates">What would I see if we started today?</h3>
+          <p>
+            Wikipedia’s daily numbers cover midnight to midnight in UTC, the
+            shared clock we’d use on the server. Today isn’t over yet. Yesterday
+            is the newest full day we can ask for, and Wikimedia may still be
+            preparing it.
+          </p>
+          <div class="box">
+            <div class="tag">Try a publishing date · Calendar example only</div>
+            <p class="small">
+              Starts on your device’s current UTC date. These are proposed
+              deadlines, not a report from your server.
+            </p>
+            <div class="row">
+              <label for="issue-date"><b>Publish on</b></label>
+              <input id="issue-date" type="date" required />
+              <button type="button" class="secondary" id="utc-today">
+                Use today
+              </button>
+            </div>
+            <ol class="steps" aria-live="polite" id="schedule">
+              <li>
+                <b>Look back to <time id="source-day"></time>.</b> Check for
+                complete view counts. Record the date actually received, not the
+                date we hoped to receive.
+              </li>
+              <li>
+                <b>Publish on <time id="issue-day"></time> by 18:00 UTC.</b>
+                Save the watchlist, estimates and issue time. If the required
+                numbers aren’t ready, show “Data delayed” instead of making up a
+                list.
+              </li>
+              <li>
+                <b>Predict <time id="target-day"></time>.</b> This is the full
+                day the forecast is about. Leave the actual count blank while we
+                wait.
+              </li>
+              <li>
+                <b>Check from <time id="score-day"></time>.</b> Once the target
+                day’s counts arrive, put them beside the original predictions.
+                Keep mistakes visible.
+              </li>
+            </ol>
+            <p id="date-prompt" hidden>
+              Choose a complete date to see the schedule.
+            </p>
+          </div>
+          <p>
+            <b>Here’s the catch.</b> If we publish on Tuesday, we might only
+            have Monday’s full count. To predict Wednesday, we have to look two
+            days ahead from Monday. Our current test predicts Tuesday from
+            Monday. We’d need to train and test the Wednesday version before
+            calling it a forecast for tomorrow. The old score doesn’t carry
+            over.
+          </p>
+
+          <h3 id="ideas">Five features I’d build</h3>
+          <p>
+            Imagine a film trailer drops. The film isn’t in Wikipedia’s top
+            1,000 yet. Here’s what we could offer someone following the story.
+          </p>
+          <div class="box">
+            <div class="tag">01 · Tomorrow’s watchlist · Build first</div>
+            <h3>Which pages might take off?</h3>
+            <p>
+              Watch a wider list of pages, including upcoming releases and
+              articles linked to rising stories. Otherwise we only discover the
+              film <em>after</em> it’s already popular.
+            </p>
+            <p>
+              Start with a clear definition: a breakout is a page that wasn’t
+              already spiking when we picked it and then gets at least three
+              times its usual views and at least 1,000 views on the target day.
+              Use its previous four matching weekdays to find the usual level.
+            </p>
+            <p>
+              <b>What the model learns:</b> which early signs, such as faster
+              growth or interest in the cast, tend to come before a breakout.
+              Rank the ten strongest candidates. Show the whole watchlist size
+              so readers know what we could and couldn’t discover.
+            </p>
+          </div>
+          <div class="box">
+            <div class="tag">02 · Will it last?</div>
+            <h3>One busy night or a whole week?</h3>
+            <p>
+              The trailer and the film’s release might cause two different waves
+              of interest. Estimate views for one, three and seven days from
+              publication, with a range for each. Show whether attention is
+              likely to fade, hold or rise again.
+            </p>
+            <p>
+              <b>What the model learns:</b> how earlier stories grew and faded.
+              To check it, wait the full week. Tomorrow’s actual views must not
+              sneak into a week-long prediction made tonight.
+            </p>
+          </div>
+          <div class="box">
+            <div class="tag">03 · Why now?</div>
+            <h3>What might explain the jump?</h3>
+            <p>
+              Show a dated link to the trailer announcement next to the first
+              rise in views. Say “Possible explanation,” not “We know why
+              everyone visited.” When the evidence is weak, say “Unknown.”
+            </p>
+            <p>
+              <b>What the model learns:</b> which headlines actually refer to
+              this film. Keep the subject (film), possible trigger (trailer) and
+              shape of the jump (sudden) separate. Your human labels can help us
+              check the matches.
+            </p>
+          </div>
+          <div class="box">
+            <div class="tag">04 · Related stories</div>
+            <h3>Are the film, director and actors rising together?</h3>
+            <p>
+              Open one story to see the related pages and which rose first. A
+              link between two pages is a clue, not enough by itself. An actor
+              could be trending for a completely different film.
+            </p>
+            <p>
+              <b>What the model learns:</b> which pages belong together, using
+              Wikipedia links, similar summaries, shared news and the timing of
+              the jumps. Check a sample by hand for unrelated stories that got
+              merged.
+            </p>
+          </div>
+          <div class="box">
+            <div class="tag">05 · Across languages</div>
+            <h3>Could another Wikipedia edition give us a head start?</h3>
+            <p>
+              Use Wikidata to find the same film on English, Hindi and Japanese
+              Wikipedia. See which edition rose first. Language tells us which
+              edition someone read, not where they live.
+            </p>
+            <p>
+              <b>What the model learns:</b> whether an earlier rise in one
+              language improves a later forecast in another. Test with and
+              without that information. Daily totals can show a lead of a day,
+              not a lead of six hours.
+            </p>
+          </div>
+
+          <h3 id="server">What would run on your server?</h3>
+          <p>
+            Keep the website fast by serving ready-made pages. A separate Python
+            job works in the background. That means the data grows even when
+            nobody visits the website.
+          </p>
+          <dl class="filelist">
+            <div>
+              <dt>Every two hours</dt>
+              <dd>
+                A timer checks for newly available Wikimedia data. It fills
+                missing dates and updates tracked pages. Repeating a download
+                must not count the same views twice.
+              </dd>
+            </div>
+            <div>
+              <dt>Once a day</dt>
+              <dd>
+                Choose the pages using only information available by
+                publication. Save the prediction, the time it was made, its
+                target date, the newest input date and the model version. Don’t
+                replace the original if the job runs again.
+              </dd>
+            </div>
+            <div>
+              <dt>When results arrive</dt>
+              <dd>
+                Save the observed counts separately, score older forecasts and
+                publish the updated site. Keep the last working edition if the
+                new one fails. Show its real date and a delay notice.
+              </dd>
+            </div>
+            <div>
+              <dt>After a restart</dt>
+              <dd>
+                Read the last successful date from permanent storage. Fill gaps
+                in actual counts. Never invent predictions for days the server
+                missed.
+              </dd>
+            </div>
+            <div>
+              <dt>Every week</dt>
+              <dd>
+                Back up and check the database, review missing pages and measure
+                errors. Try an updated model on later, unseen dates. Replace the
+                old one only if the new one performs better.
+              </dd>
+            </div>
+          </dl>
+          <p>
+            <b>Daily updates are not minute-by-minute views.</b> For a faster
+            “Happening now” feed, we could separately collect live Wikipedia
+            edits from
+            <a
+              href="https://wikitech.wikimedia.org/wiki/Event_Platform/EventStreams"
+              >Wikimedia EventStreams</a
+            >. An edit is someone changing a page, not someone reading it.
+          </p>
+          <details>
+            <summary>What do we already have, and what needs building?</summary>
+            <p>
+              <b>Already in the project:</b> <code>run_daily.py</code> gets
+              recent data, checks for spikes and exports the archive.
+              <code>scripts/publish-daily.sh --build-only</code> runs that job,
+              builds the reader and checks links without uploading to
+              Cloudflare. It can issue one real watchlist for the current UTC
+              day. Add <code>--scheduled</code> to extend the ranking archive
+              too. Only installing the timer makes this repeat.
+            </p>
+            <p>
+              <b>For your own Linux server:</b> keep <code>data/</code> on
+              permanent disk, allow only one database writer at a time, schedule
+              the job with a systemd timer and serve the last successful build
+              over HTTPS. Keep the database, backups and
+              <code>.env</code> private. Don’t point the public web server at
+              the project folder.
+            </p>
+            <p>
+              <b>Built locally now:</b> a rolling watchlist, a pooled model
+              trained for the live cutoff, an append-only ledger of issues and
+              a matched record of hits and misses. A replay tests an idea on
+              historical data; only predictions saved before the target date
+              count in the advance score. The rankings browser separates
+              desktop-only counts from the newer all-access series.
+            </p>
+            <p>
+              <b>Before installation:</b> confirm the server can run Python and
+              scheduled tasks, has persistent disk and outbound internet, and
+              has a way to publish the built site. No server access or passwords
+              are needed to read this proposal.
+            </p>
+          </details>
+
+          <h3 id="proof">How would we know it’s good?</h3>
+          <p>
+            In our existing historical test, the model reduced average error by
+            22.8% compared with copying yesterday’s count. But on unusually busy
+            days, only 38.8% of actual counts landed inside the expected range.
+            That’s why I’d judge the new site on breakouts, not just ordinary
+            days.
+          </p>
+          <ul>
+            <li>
+              <b>Were the picks useful?</b> Out of ten suggested pages, how many
+              actually took off? Compare with simply picking the ten
+              fastest-growing pages at the same time.
+            </li>
+            <li>
+              <b>What did we miss?</b> Count every breakout in the tracked set,
+              including the ones we didn’t recommend. Report how many pages had
+              missing results separately.
+            </li>
+            <li>
+              <b>Were we early?</b> Show the original publication time. A
+              prediction posted after the target day began doesn’t count as an
+              advance pick.
+            </li>
+            <li>
+              <b>Can we trust the odds?</b> If we say “70% chance” many times,
+              about seven in ten of those cases should happen. Show rankings
+              first, probabilities only when tested.
+            </li>
+          </ul>
+          <p>
+            <b>You don’t have to label thousands more articles.</b> The next
+            day’s counts tell us whether a breakout happened. People are most
+            useful for checking news explanations and story groupings.
+          </p>
+          <div class="notice">
+            <b>My recommendation: start with a 30-day public trial.</b>
+            First get real editions updating reliably. Then publish ten
+            timestamped picks a day and keep every result, including misses.
+            Treat the first month as an initial check, not proof across all
+            seasons. Add the seven-day outlook, news, related stories and
+            language comparisons only when they make the site more useful.
+          </div>
+
+          <h3 id="inspiration">What other projects do well</h3>
+          <ul>
+            <li>
+              <a href="https://www.wikishark.com/">WikiShark</a> lets readers
+              explore long traffic histories. We could add forecasts beside
+              those histories.
+            </li>
+            <li>
+              <a href="https://wikitrenddaily.com/methodology"
+                >WikiTrendDaily</a
+              >
+              saves daily rankings and finds related coverage. Keeping dated
+              snapshots is worth copying.
+            </li>
+            <li>
+              <a
+                href="https://github.com/jfpuget/Kaggle/tree/master/WebTrafficPrediction"
+                >Kaggle’s second-place solution</a
+              >
+              used a neural network, medians and another model that learned from
+              mistakes. Its competition score isn’t directly comparable with
+              ours.
+            </li>
+            <li>
+              <a href="https://arxiv.org/abs/1303.4702"
+                >Wikipedia Live Monitor</a
+              >
+              looked for simultaneous editing bursts in different languages.
+              <a href="https://ojs.aaai.org/index.php/ICWSM/article/view/14830"
+                >Graph-based detection research</a
+              >
+              also investigated connections in editing activity.
+            </li>
+            <li>
+              <a href="https://ojs.aaai.org/index.php/ICWSM/article/view/18063"
+                >Research on public attention</a
+              >
+              studied how interest builds and fades around scheduled events.
+              This is a good starting point for the “Will it last?” feature.
+            </li>
+          </ul>
+          <div class="row">
+            <a href="#live">Back to the proposal ↑</a>
+            <a href="#start">How the current project works</a>
+          </div>
+        </section>
+      </main>
+    </div>
+    <footer>
+      <div class="shell">
+        <div class="row">
+          <span>Local learning guide · Independent of Wikimedia</span
+          ><a
+            href="https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2"
+            >MiniLM</a
+          >
+        </div>
+        <p class="small">
+          Earlier benchmark:
+          <a href="https://doi.org/10.5281/zenodo.4656080"
+            >Godahewa, Bergmeir, Webb, Hyndman and Montero-Manso (2020)</a
+          >,
+          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+          English pages selected, article names matched and counts reshaped,
+          omitting missing entries. Original competition: Google (2017), Web
+          Traffic Time Series Forecasting, using Wikimedia pageviews.
+        </p>
+      </div>
+    </footer>
+    <script>
+      const el = (id) => document.getElementById(id);
+      const fmt = (value) => value.toLocaleString("en-US");
+      function updateJump() {
+        const n = Number(el("usual").value);
+        el("usual-value").value = fmt(n);
+        el("extra").textContent =
+          `84,827 − ${fmt(n)} = ${fmt(84827 - n)} extra views`;
+        el("ratio").textContent = `${(84827 / n).toFixed(1)} times usual`;
+      }
+      el("usual").oninput = updateJump;
+      el("reset").onclick = () => {
+        el("usual").value = "692";
+        updateJump();
+      };
+      updateJump();
+      // The fourteen rows of the local Hexed follow-up, also usable offline.
+      const days = [
+        ["2026-11-28", 37028, 49650, 66575, 51610],
+        ["2026-11-29", 36424, 48840, 65488, 52173],
+        ["2026-11-30", 37869, 50777, 68086, 45862],
+        ["2026-12-01", 32256, 43252, 57995, 29629],
+        ["2026-12-02", 19239, 25797, 34591, 24551],
+        ["2026-12-03", 17020, 22822, 30602, 19906],
+        ["2026-12-04", 13793, 18494, 24799, 19008],
+        ["2026-12-05", 13908, 18649, 25007, 25025],
+        ["2026-12-06", 18467, 24762, 33203, 23147],
+        ["2026-12-07", 15562, 20868, 27981, 19153],
+        ["2026-12-08", 12985, 17412, 23347, 14812],
+        ["2026-12-09", 10322, 13840, 18558, 12793],
+        ["2026-12-10", 8716, 11687, 15671, 12127],
+        ["2026-12-11", 9179, 12309, 16505, 11215],
+      ];
+      const displayDate = (s) =>
+        new Date(s).toLocaleDateString("en-GB", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+          timeZone: "UTC",
+        });
+      days.forEach(([date], i) =>
+        el("day").add(new Option(displayDate(date), String(i))),
+      );
+      function forecast() {
+        const i = el("day").selectedIndex;
+        const [, low, estimate, upper, actual] = days[i];
+        const yesterday = i ? days[i - 1][4] : 52968;
+        const x = (n) => (n * 560) / 70000;
+        const inside = actual >= low && actual <= upper;
+        el("guess").textContent = fmt(estimate);
+        el("real").textContent = fmt(actual);
+        el("miss").textContent = fmt(Math.abs(actual - estimate));
+        el("band").setAttribute("x", x(low));
+        el("band").setAttribute("width", x(upper - low));
+        el("tick").setAttribute("d", `M${x(estimate)} 4v46`);
+        el("point").setAttribute("cx", x(actual));
+        el("point").setAttribute("fill", inside ? "#156354" : "#b03b16");
+        el("range").textContent =
+          `Expected range: ${fmt(low)} to ${fmt(upper)} views. The actual count was ${inside ? "inside" : actual < low ? "below" : "above"} that range.`;
+        el("prior").textContent =
+          `Copying the previous day’s count (${fmt(yesterday)}) would have missed by ${fmt(Math.abs(actual - yesterday))} views.`;
+      }
+      el("day").onchange = forecast;
+      forecast();
+      const cells = [...document.querySelectorAll(".cell")];
+      for (const cell of cells) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "copy";
+        button.textContent = "Copy code";
+        button.setAttribute(
+          "aria-label",
+          `Copy ${cell.querySelector("h3").textContent}`,
+        );
+        button.onclick = async () => {
+          const code = cell.querySelector("code");
+          try {
+            await navigator.clipboard.writeText(code.textContent);
+            button.textContent = "Copied";
+          } catch {
+            const range = document.createRange();
+            range.selectNodeContents(code);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            button.textContent = "Selected · copy now";
+          }
+          setTimeout(() => (button.textContent = "Copy code"), 2400);
+        };
+        cell.querySelector(".row").append(button);
+      }
+      function download(name, content, type) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([content], { type }));
+        a.download = name;
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      }
+      el("script").onclick = () =>
+        download(
+          "WikiPulse-first-forecast.py",
+          cells
+            .map(
+              (cell) =>
+                `# ${cell.querySelector("h3").textContent}\n${cell.querySelector("code").textContent}\n`,
+            )
+            .join("\n"),
+          "text/x-python",
+        );
+      el("download").onclick = () => {
+        const markdown = (source) => ({
+          cell_type: "markdown",
+          metadata: {},
+          source,
+        });
+        const notebook = {
+          nbformat: 4,
+          nbformat_minor: 4,
+          metadata: {
+            kernelspec: {
+              name: "python3",
+              display_name: "Python 3",
+              language: "python",
+            },
+          },
+          cells: [
+            markdown(
+              "# WikiPulse · A two-clue LightGBM forecast\nRun from wikipulse/ or wikipulse/notebooks/ with the project Python environment. Requires the local forward dataset and saved follow-up. This teaching model is separate from the website ensemble.",
+            ),
+          ],
+        };
+        cells.forEach((cell, i) => {
+          const title = cell.querySelector("h3").textContent;
+          const notes = [...cell.querySelectorAll(".text p")]
+            .map((p) => p.textContent.trim())
+            .join("\n\n");
+          notebook.cells.push(
+            markdown(`## ${title}`),
+            {
+              cell_type: "code",
+              metadata: {},
+              execution_count: i + 1,
+              source: cell.querySelector("code").textContent,
+              outputs: [
+                {
+                  output_type: "stream",
+                  name: "stdout",
+                  text: cell.querySelector(".result").textContent + "\n",
+                },
+              ],
+            },
+            markdown(notes),
+          );
+        });
+        download(
+          "WikiPulse-first-forecast.ipynb",
+          JSON.stringify(notebook, null, 2),
+          "application/x-ipynb+json",
+        );
+      };
+      const issueDate = el("issue-date");
+      const scheduleDates = [
+        "source-day",
+        "issue-day",
+        "target-day",
+        "score-day",
+      ];
+      function updateSchedule() {
+        const issue = issueDate.valueAsNumber;
+        const valid = Number.isFinite(issue) && issueDate.validity.valid;
+        el("schedule").hidden = !valid;
+        el("date-prompt").hidden = valid;
+        if (!valid) return;
+        scheduleDates.forEach((id, index) => {
+          const date = new Date(issue + (index - 1) * 86400000);
+          const time = el(id);
+          time.dateTime = date.toISOString().split("T")[0];
+          time.textContent = displayDate(time.dateTime);
+        });
+      }
+      function useToday() {
+        issueDate.value = new Date().toISOString().slice(0, 10);
+        updateSchedule();
+      }
+      issueDate.addEventListener("input", updateSchedule);
+      el("utc-today").addEventListener("click", useToday);
+      useToday();
+      const links = [...document.querySelectorAll("nav a")];
+      const chapters = links.map((a) => document.querySelector(a.hash));
+      let current;
+      function mark() {
+        const index = chapters.findLastIndex(
+          (section) =>
+            section.getBoundingClientRect().top <= innerHeight * 0.25,
+        );
+        if (index === current) return;
+        if (links[current]) links[current].removeAttribute("aria-current");
+        if (links[index]) links[index].setAttribute("aria-current", "location");
+        current = index;
+      }
+      window.addEventListener("scroll", mark, { passive: true });
+      mark();
+    </script>
+  </body>
+</html>

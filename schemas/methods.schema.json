@@ -40,6 +40,36 @@
       },
       "additionalProperties": false
     },
+    "forecast": {
+      "type": "object",
+      "required": [
+        "selected",
+        "baseline",
+        "holdout_start",
+        "holdout_end",
+        "rows",
+        "expected_rows",
+        "lag_days",
+        "selected_mae",
+        "baseline_mae",
+        "coverage",
+        "mean_interval_width"
+      ],
+      "properties": {
+        "selected": { "type": "string" },
+        "baseline": { "type": "string" },
+        "holdout_start": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "holdout_end": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "rows": { "type": "integer", "minimum": 1 },
+        "expected_rows": { "type": "integer", "minimum": 1 },
+        "lag_days": { "type": "integer", "minimum": 1, "maximum": 7 },
+        "selected_mae": { "type": "number", "minimum": 0 },
+        "baseline_mae": { "type": "number", "minimum": 0 },
+        "coverage": { "type": "number", "minimum": 0, "maximum": 1 },
+        "mean_interval_width": { "type": "number", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
     "limitations": { "type": "array", "items": { "type": "string" } }
   },
   "additionalProperties": false

@@ -1,6 +1,6 @@
 # Docs index
 
-- `BUILD_PROMPT.md`: the phase-by-phase build contract.
+- [WikiPulse in plain English](guide.html): open in a browser for a worked example, LightGBM basics and a dated snapshot of the local results.
 - `data-sources.md`: verified Wikimedia endpoints, response shapes, limits, licensing.
 - `architecture.md`: pipeline and site design.
 - `methods.md`: detector and classifier evaluation, limitations.
@@ -8,6 +8,3 @@
 - `labeling.md`: what each class means and how to label safely.
 - `data-contract.md`: exported files and schema versions.
 - `../README.md`: project overview and quickstart.
-
-Project skills live in `.opencode/skills/` and are committed. Agent rules live in `AGENTS.md`.
-The build prompt is the product prompt; keep future prompts in this directory.

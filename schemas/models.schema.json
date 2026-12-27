@@ -1,0 +1,419 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wikipulse.local/schemas/models.schema.json",
+  "title": "WikiPulse models",
+  "$defs": {
+    "score": {
+      "type": "object",
+      "required": [
+        "name",
+        "mae",
+        "wape",
+        "rmse"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "mae": {
+          "type": "number",
+          "minimum": 0
+        },
+        "wape": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "rmse": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "required": [
+    "schema_version",
+    "train_rows",
+    "train_articles",
+    "calibration_rows",
+    "features",
+    "folds",
+    "tiers",
+    "drivers",
+    "coverage",
+    "width",
+    "detectors",
+    "misses",
+    "classifiers",
+    "timeline",
+    "events",
+    "grouped",
+    "stories"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "train_rows": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "train_articles": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "calibration_rows": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "features": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "folds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "rows",
+          "articles",
+          "expected_rows",
+          "scores"
+        ],
+        "properties": {
+          "start": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "end": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "articles": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "expected_rows": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "scores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/score"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "tiers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "rows",
+          "scores"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "scores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/score"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "drivers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "effect"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "effect": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "coverage": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "width": {
+      "type": "number",
+      "minimum": 0
+    },
+    "detectors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "rows",
+          "peaks",
+          "precision",
+          "recall",
+          "false_alarm",
+          "average_precision"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "peaks": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "precision": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "recall": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "false_alarm": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "average_precision": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "misses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "article",
+          "day",
+          "actual",
+          "expected"
+        ],
+        "properties": {
+          "article": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "actual": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "expected": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "classifiers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "target",
+          "model",
+          "train",
+          "test",
+          "start",
+          "end",
+          "accuracy",
+          "majority",
+          "macro_f1",
+          "majority_f1",
+          "classes"
+        ],
+        "properties": {
+          "target": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "train": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "test": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "start": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "end": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "accuracy": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "majority": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "macro_f1": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "majority_f1": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "classes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "precision",
+                "recall",
+                "f1",
+                "support"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "precision": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "recall": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "f1": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "support": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "timeline": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "day",
+          "count"
+        ],
+        "properties": {
+          "day": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "events": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "grouped": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "stories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "day",
+          "size"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
