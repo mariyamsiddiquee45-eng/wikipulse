@@ -3,10 +3,11 @@
 import gzip
 import hashlib
 import json
-import shutil
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from functools import cache
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 import duckdb
@@ -16,6 +17,7 @@ from jsonschema.exceptions import ValidationError
 from wikipulse.config import Settings
 from wikipulse.filters import article_url, slugify
 from wikipulse.labels import load_labels
+from wikipulse.replay import Replay
 
 SCHEMA_VERSION = 1
 SCHEMA_DIR = Path(__file__).resolve().parents[3] / "schemas"
@@ -54,24 +56,32 @@ def export_all(
     connection: duckdb.DuckDBPyConnection,
     start: date | None = None,
     end: date | None = None,
+    *,
+    analysis: Replay | None = None,
+    evidence: dict[tuple[str, str], dict[str, str]] | None = None,
 ) -> ExportSummary:
     """Build the export in a staging directory, validate it, then publish it."""
     data_through = _data_through(connection)
-    staging = settings.data_dir / "export.tmp"
-    if staging.exists():
-        shutil.rmtree(staging)
-    staging.mkdir(parents=True)
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
     summary = ExportSummary(output_dir=settings.export_dir, data_through=data_through)
-    try:
-        records = _build(settings, connection, staging, summary, data_through, start, end)
+    with TemporaryDirectory(prefix=".export-", dir=settings.data_dir) as temporary:
+        staging = Path(temporary) / "staging"
+        previous = Path(temporary) / "previous"
+        staging.mkdir()
+        records = _build(
+            settings, connection, staging, summary, data_through, start, end, analysis, evidence
+        )
         manifest = _manifest(settings, summary, records, data_through)
         _validate("manifest", manifest)
         _write_json(staging, "manifest.json", manifest)
-        shutil.rmtree(settings.export_dir, ignore_errors=True)
-        staging.replace(settings.export_dir)
-    except Exception:
-        shutil.rmtree(staging, ignore_errors=True)
-        raise
+        if settings.export_dir.exists():
+            settings.export_dir.replace(previous)
+        try:
+            staging.replace(settings.export_dir)
+        except OSError:
+            if previous.exists():
+                previous.replace(settings.export_dir)
+            raise
     return summary
 
 
@@ -83,6 +93,8 @@ def _build(
     data_through: date | None,
     start: date | None,
     end: date | None,
+    analysis: Replay | None,
+    evidence: dict[tuple[str, str], dict[str, str]] | None,
 ) -> list[FileRecord]:
     clauses = ["1 = 1"]
     params: list[Any] = []
@@ -109,34 +121,48 @@ def _build(
                 article_scores.get(str(member["article"]), 0.0), float(member["score"])
             )
 
+    processed_rows = connection.execute(
+        f"SELECT day FROM processed_days WHERE {' AND '.join(clauses)}",  # noqa: S608
+        params,
+    ).fetchall()
+    for (day,) in processed_rows:
+        by_day.setdefault(day, [])
+
     meta = _article_meta(connection, list(article_scores))
     ordered_articles = sorted(article_scores, key=lambda name: (-article_scores[name], name))
+    slugs = _assign_slugs(ordered_articles)
     if settings.max_article_files:
         ordered_articles = ordered_articles[: settings.max_article_files]
-    slugs = _assign_slugs(ordered_articles)
-    exported_articles = set(slugs)
+    selected_articles = set(ordered_articles)
 
     records: list[FileRecord] = []
-    days_written: list[str] = []
-    for day in sorted(by_day):
-        day_document = _day_document(day, by_day[day], meta, slugs)
-        _validate("day", day_document)
-        record = _write_json(staging, f"days/{day.isoformat()}.json", day_document)
-        if record.gzip_bytes > DAY_GZIP_LIMIT:
-            raise ExportError(f"Day file {record.path} exceeds the 150 KB gzip budget")
-        records.append(record)
-        days_written.append(day.isoformat())
-        summary.events += len(day_document["events"])
-
-    spike_map = _spike_map(connection, exported_articles)
-    last_days = _last_days(connection, exported_articles)
+    spike_map = _spike_map(connection, selected_articles)
+    last_days = _last_days(connection, selected_articles)
+    exported_articles = []
+    alerts: dict[str, list[dict[str, Any]]] = {}
     for article in ordered_articles:
         document = _article_document(
             connection, article, slugs[article], meta, spike_map, data_through
         )
         if document is None:
             continue
+        if analysis is not None:
+            points = analysis.points.get(article, [])
+            document["forecast"] = points
+            counts = {row["d"]: row["v"] for row in document["history"]}
+            for point in points:
+                if point["surprise"]:
+                    alerts.setdefault(point["day"], []).append(
+                        {
+                            "title": document["title"],
+                            "slug": document["slug"],
+                            "views": counts[point["day"]],
+                            "expected": point["expected"],
+                            "upper": point["upper"],
+                        }
+                    )
         _validate("article", document)
+        exported_articles.append(article)
         records.append(
             _write_json(
                 staging,
@@ -145,10 +171,54 @@ def _build(
             )
         )
 
-    shards = _search_shards(ordered_articles, slugs, meta, last_days)
+    traffic: dict[date, list[dict[str, str | int]]] = {}
+    for day, article, views in connection.execute(
+        """
+        SELECT day, article, views FROM article_daily
+        WHERE article IN (SELECT unnest(?::VARCHAR[]))
+          AND day IN (SELECT unnest(?::DATE[]))
+        QUALIFY row_number() OVER (PARTITION BY day ORDER BY views DESC, article) <= 20
+        ORDER BY day, views DESC, article
+        """,
+        [exported_articles, list(by_day)],
+    ).fetchall():
+        traffic.setdefault(day, []).append(
+            {"slug": slugs[article], "title": meta[article]["title"], "views": views}
+        )
+
+    days_written: list[str] = []
+    for day in sorted(by_day):
+        day_document = _day_document(day, by_day[day], meta, slugs)
+        day_document["traffic"] = traffic.get(day, [])
+        if analysis is not None:
+            ranked = sorted(
+                alerts.get(day.isoformat(), []),
+                key=lambda item: item["views"] - item["expected"],
+                reverse=True,
+            )
+            day_document["surprises"] = ranked[:3]
+        if evidence:
+            for event in day_document["events"]:
+                for member in event["members"]:
+                    context = evidence.get((member["article"], day.isoformat()))
+                    if context:
+                        member["context"] = context
+        _validate("day", day_document)
+        record = _write_json(staging, f"days/{day.isoformat()}.json", day_document)
+        if record.gzip_bytes > DAY_GZIP_LIMIT:
+            raise ExportError(f"Day file {record.path} exceeds the 150 KB gzip budget")
+        records.append(record)
+        days_written.append(day.isoformat())
+        summary.events += len(day_document["events"])
+
+    shards = _search_shards(exported_articles, slugs, meta, last_days)
     for prefix, payload in shards.items():
         _validate("search", payload)
         records.append(_write_json(staging, f"search/{prefix}.json", payload))
+
+    if analysis is not None:
+        _validate("models", analysis.report)
+        records.append(_write_json(staging, "models.json", analysis.report))
 
     methods = _methods_document(settings, data_through)
     _validate("methods", methods)
@@ -178,7 +248,7 @@ def _article_meta(
         return {}
     placeholders = ", ".join("?" for _ in articles)
     rows = connection.execute(
-        f"SELECT article, title, description, summary, url FROM article_meta "  # noqa: S608
+        f"SELECT article, title, description, summary FROM article_meta "  # noqa: S608
         f"WHERE article IN ({placeholders})",
         articles,
     ).fetchall()
@@ -187,7 +257,7 @@ def _article_meta(
             "title": str(row[1]),
             "description": row[2],
             "extract": row[3],
-            "url": str(row[4]),
+            "url": article_url(str(row[0])),
         }
         for row in rows
     }
@@ -381,7 +451,7 @@ def _search_shards(
 
 
 def _methods_document(settings: Settings, data_through: date | None) -> dict[str, Any]:
-    labels = load_labels(settings.data_dir.parent / "labels" / "labels.csv")
+    labels = load_labels(SCHEMA_DIR.parent / "labels" / "labels.csv")
     classes = sorted({row.label for row in labels.values()})
     classifier = None
     metadata_path = settings.models_dir / "classifier.json"
@@ -398,13 +468,13 @@ def _methods_document(settings: Settings, data_through: date | None) -> dict[str
             "baselines": metadata.get("baselines", {}),
         }
     limitations = [
-        f"Human labels: {len(labels)} of the 300 target.",
+        "The classifier pilot has few examples of recurring traffic and noise.",
         "Edit-surge data publishes about two months late, so recent spikes lack it.",
         "Half-life is unknown for spikes detected on their peak day.",
-        "Events are grouped by title and summary embeddings; there is no link-graph signal yet.",
+        "Groupings use titles, summary terms and traffic patterns, not confirmed causes.",
         "Single-article events are not independently confirmed as real-world events.",
     ]
-    return {
+    result: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "generated_at": (
             f"{data_through.isoformat()}T00:00:00Z"
@@ -421,6 +491,26 @@ def _methods_document(settings: Settings, data_through: date | None) -> dict[str
         "limitations": limitations,
     }
 
+    report_path = settings.reports_dir / "forecast.json"
+    if report_path.exists():
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        selected = report["selected_on_validation"]
+        baseline = report["best_baseline_on_validation"]
+        result["forecast"] = {
+            "selected": selected,
+            "baseline": baseline,
+            "holdout_start": report["holdout_start"],
+            "holdout_end": report["end"],
+            "rows": report["holdout"][selected]["rows"],
+            "expected_rows": report["expected_holdout_article_days"],
+            "lag_days": report["availability_lag_days"],
+            "selected_mae": report["holdout"][selected]["mae_views"],
+            "baseline_mae": report["holdout"][baseline]["mae_views"],
+            "coverage": report["interval"]["holdout_coverage"],
+            "mean_interval_width": report["interval"]["mean_width_views"],
+        }
+    return result
+
 
 def _status_document(
     settings: Settings,
@@ -428,15 +518,29 @@ def _status_document(
     data_through: date | None,
 ) -> dict[str, Any]:
     row = connection.execute(
-        "SELECT finished_at, ok FROM runs WHERE finished_at IS NOT NULL "
+        "SELECT finished_at, ok, failures FROM runs WHERE finished_at IS NOT NULL "
         "ORDER BY finished_at DESC LIMIT 1"
     ).fetchone()
     last_run = row[0].isoformat() + "Z" if row is not None and row[0] is not None else None
     ok = bool(row[1]) if row is not None else True
     warnings: list[str] = []
+    if row is not None and row[2]:
+        try:
+            run_failures = json.loads(str(row[2]))
+        except json.JSONDecodeError:
+            run_failures = []
+        if run_failures:
+            warnings.append(
+                f"Last run recorded {len(run_failures)} warnings; first: {run_failures[0]}"
+            )
+    if settings.max_candidates_per_day < 200:
+        warnings.append(
+            f"Candidate selection is capped at {settings.max_candidates_per_day} per day; "
+            "traffic coverage is partial."
+        )
     if not (settings.models_dir / "classifier.joblib").exists():
         warnings.append("Classifier is not trained; rule-based scores are shown.")
-    labels = load_labels(settings.data_dir.parent / "labels" / "labels.csv")
+    labels = load_labels(SCHEMA_DIR.parent / "labels" / "labels.csv")
     if len(labels) < 300:
         warnings.append(f"Only {len(labels)} human labels; the target is 300.")
     if data_through is not None:
@@ -448,6 +552,16 @@ def _status_document(
             warnings.append("Edit analytics are missing for some recent days.")
     if data_through is None:
         warnings.append("No complete pageview day has been ingested.")
+    span = connection.execute(
+        "SELECT min(day), max(day), count(*) FROM days WHERE top_ok"
+    ).fetchone()
+    if span is not None and span[0] is not None and span[1] is not None:
+        expected = (span[1] - span[0]).days + 1
+        missing = expected - int(span[2])
+        if missing > 0:
+            warnings.append(
+                f"Archive is missing {missing} pageview days between {span[0]} and {span[1]}."
+            )
     return {
         "schema_version": SCHEMA_VERSION,
         "last_run": last_run,
@@ -503,7 +617,10 @@ def _write_json(staging: Path, relative: str, document: dict[str, Any]) -> FileR
     path = staging / relative
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = (
-        json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"
+        json.dumps(
+            document, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+        )
+        + "\n"
     ).encode("utf-8")
     path.write_bytes(payload)
     return FileRecord(
@@ -514,10 +631,15 @@ def _write_json(staging: Path, relative: str, document: dict[str, Any]) -> FileR
     )
 
 
-def _validate(schema_name: str, document: dict[str, Any]) -> None:
+@cache
+def _validator(schema_name: str) -> Draft202012Validator:
     schema_path = SCHEMA_DIR / f"{schema_name}.schema.json"
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    return Draft202012Validator(schema)
+
+
+def _validate(schema_name: str, document: dict[str, Any]) -> None:
     try:
-        Draft202012Validator(schema).validate(document)
+        _validator(schema_name).validate(document)
     except ValidationError as exc:
         raise ExportError(f"{schema_name} validation failed: {exc.message}") from exc

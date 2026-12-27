@@ -1,0 +1,29 @@
+[Unit]
+Description=Collect Wikimedia counts and publish a dated WikiPulse edition
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=wikipulse
+WorkingDirectory=/srv/wikipulse
+EnvironmentFile=/srv/wikipulse/.env
+Environment=OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1
+ExecStart=/srv/wikipulse/pipeline/.venv/bin/python -m wikipulse.automation daily
+TimeoutStartSec=110min
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=full
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+CapabilityBoundingSet=
+LimitCORE=0
+TasksMax=384
+KillMode=control-group
+TimeoutStopSec=45s

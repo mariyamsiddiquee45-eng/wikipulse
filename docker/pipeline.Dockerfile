@@ -17,10 +17,8 @@ COPY pipeline/pyproject.toml pipeline/uv.lock pipeline/.python-version ./pipelin
 COPY pipeline/src ./pipeline/src
 
 WORKDIR /app/pipeline
-RUN uv sync --frozen --no-dev --no-install-package torch \
-    && uv pip install --python /app/pipeline/.venv/bin/python --no-cache-dir \
-        --index-url https://download.pytorch.org/whl/cpu "torch==2.15.0" \
-    && /app/pipeline/.venv/bin/python -c "import duckdb, lightgbm, torch; print(torch.__version__)"
+RUN uv sync --frozen --no-dev \
+    && /app/pipeline/.venv/bin/python -c "import duckdb, lightgbm"
 
 COPY schemas /app/schemas
 COPY labels /app/labels

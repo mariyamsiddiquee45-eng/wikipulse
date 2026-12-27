@@ -1,0 +1,10 @@
+[Unit]
+Description=Check WikiPulse %i job eligibility every quarter hour
+
+[Timer]
+OnCalendar=*-*-* *:00/15:00 UTC
+RandomizedDelaySec=45
+Persistent=true
+
+[Install]
+WantedBy=timers.target

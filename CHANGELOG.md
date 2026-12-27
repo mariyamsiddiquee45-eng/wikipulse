@@ -1,6 +1,47 @@
 # Changelog
 
 All notable changes to WikiPulse. Generated from conventional commits with git-cliff.
+## [Unreleased]
+
+- Check edition freshness and missing archive dates at `/status`. Follow live
+  model comparisons separately from retrospective tests at `/accuracy`.
+- Run independent local checks, historical downloads, encrypted backups and
+  weekly benchmarks. Restore prior releases or package a website without uploading it.
+
+- Inspect the original dated forecasts, skipped days, breakout misses and model
+  comparisons on the Forecast accuracy page.
+- Use longer seasonal histories, activity in other languages, current events and
+  upcoming fixtures and releases. The watchlist can now decline to recommend a page.
+
+- Pause and resume playback, change speed, discover a random date and choose a
+  white or AMOLED-black reader with original illustrated topics.
+- Check daily data every two hours, resume historical downloads and browse
+  separate desktop and all-access rankings with explicit coverage and gaps.
+- Compare advance forecast errors with copying the last count. Exclude test
+  dates before page selection from new watchlist replays.
+- Follow a dated watchlist, compare one-, three- and seven-day outlooks with real
+  counts, and explore possible news, connected pages and other language editions.
+- Keep advance picks separate from replays and show the hits, misses and delayed counts.
+- Browse d(wikipedia)/dt by topic or date, replay the archive, inspect a story’s
+  possible sources and compare up to three histories, including gaps.
+- Explore later counts and expected ranges for the local follow-up sample.
+- Compare forecasts, alerts and article classifiers offline without changing labels.
+- Rank by excess views and distinguish continued interest from repeated traffic peaks.
+- Review real Wikipedia spikes in a local labeling site with keyboard choices, notes and undo.
+- Add a 404 page and canonical and social metadata for archive routes.
+- Fetch candidate history and article summaries with bounded concurrency.
+- Make inline links distinguishable without relying on color.
+- Fix daily-header overflow on narrow screens.
+- Publish partial exports with warnings instead of blocking on one source failure.
+- Fail closed when no export exists; require an explicit fixture build.
+- Accept a bounded staleness window for production builds.
+- Report archive coverage gaps in the published status.
+- Allow backfills to skip missing edit analytics without failing.
+- Add a guarded daily publication command for real Wikimedia exports.
+- Add a light-only archive dashboard with sortable rankings and date-aware traffic charts.
+- Replace pretrained grouping with deterministic same-day title matching.
+- Add a date-held-out pageview forecasting benchmark and publish its evaluation summary.
+
 ## [v0.11.0] - 2026-11-26
 
 ### Build

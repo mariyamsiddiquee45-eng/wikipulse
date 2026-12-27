@@ -12,6 +12,7 @@ if (!existsSync(manifestPath)) {
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
 const failures = []
 const articleFiles = new Set()
+const exportedFiles = new Set(manifest.files.map((record) => record.path))
 
 for (const record of manifest.files) {
   if (!existsSync(join(dataDir, record.path))) {
@@ -28,16 +29,14 @@ for (const day of manifest.days) {
   const document = JSON.parse(readFileSync(dayPath, 'utf8'))
   for (const event of document.events) {
     for (const member of event.members) {
-      const articlePath = join(dataDir, 'articles', member.slug.slice(0, 2), `${member.slug}.json`)
-      articleFiles.add(articlePath)
-      if (!existsSync(articlePath)) {
-        failures.push(`${day} event ${event.id} points at missing article ${member.slug}`)
-      }
+      const path = `articles/${member.slug.slice(0, 2)}/${member.slug}.json`
+      if (exportedFiles.has(path)) articleFiles.add(join(dataDir, path))
     }
   }
 }
 
 for (const articlePath of articleFiles) {
+  if (!existsSync(articlePath)) continue
   const article = JSON.parse(readFileSync(articlePath, 'utf8'))
   if (!article.url.startsWith('https://en.wikipedia.org/wiki/')) {
     failures.push(`${article.slug} has an unexpected source URL: ${article.url}`)

@@ -1,0 +1,237 @@
+.status {
+  margin: 30px 0;
+}
+.status .mast {
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin-bottom: 4px;
+}
+.status .mast > div {
+  min-width: 0;
+}
+.status h1 {
+  margin-bottom: 8px;
+}
+.status-lede {
+  color: var(--muted);
+  max-width: 65ch;
+}
+.status-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.status-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  max-width: 100%;
+  padding: 0 14px;
+  border: 1px solid var(--rule);
+  border-radius: 100px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 620;
+  text-decoration: none;
+}
+.status-links a:hover {
+  background: var(--tint);
+}
+.status .pair {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.status .status-section {
+  margin-top: 22px;
+  padding: clamp(16px, 2.5vw, 28px);
+}
+.status h2 {
+  font-size: clamp(1.45rem, 2.6vw, 2rem);
+}
+.status h3 {
+  font-size: clamp(1.15rem, 2vw, 1.35rem);
+}
+.status p {
+  overflow-wrap: anywhere;
+}
+.status .fine {
+  margin-top: 10px;
+  max-width: 82ch;
+}
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border: 1px solid currentColor;
+  border-radius: 100px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.status-pill.fresh {
+  color: var(--gain);
+}
+.status-pill.stale {
+  color: var(--red);
+}
+.status-pill.future {
+  color: var(--blue);
+}
+.status-banner {
+  margin-top: 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--red);
+  border-left-width: 5px;
+  border-radius: 14px;
+  background: var(--paper);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.status-banner strong {
+  color: var(--red);
+}
+.status-banner.future {
+  border-color: var(--blue);
+}
+.status-banner.future strong {
+  color: var(--blue);
+}
+.status-freshness {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  margin-top: 12px;
+}
+.status-date {
+  font-size: clamp(1.5rem, 3vw, 2.1rem);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+.status-freshness > span:last-child {
+  color: var(--muted);
+  font-weight: 600;
+}
+.status-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 14px 18px;
+  margin: 18px 0 0;
+}
+.status-facts > div {
+  min-width: 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--blue);
+}
+.status-facts > div:nth-child(2) {
+  border-color: var(--gain);
+}
+.status-facts > div:nth-child(3) {
+  border-color: var(--red);
+}
+.status-facts > div:nth-child(4) {
+  border-color: var(--orange);
+}
+.status-facts dt {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.status-facts dd {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+}
+.status-facts dd strong {
+  font-size: clamp(1.25rem, 2.4vw, 1.7rem);
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.status-coverage {
+  margin-top: 30px;
+}
+.status-coverage > p {
+  max-width: 82ch;
+  margin-top: 10px;
+}
+.status-coverage-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+.status-era {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+}
+.status-era-head {
+  margin-bottom: 10px;
+}
+.status-era-head small {
+  white-space: normal;
+}
+.status-count {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.status-count strong {
+  margin-right: 2px;
+  font-size: clamp(1.4rem, 2.6vw, 1.9rem);
+  letter-spacing: -0.04em;
+}
+.status-era progress {
+  display: block;
+  width: 100%;
+  height: 14px;
+  margin: 10px 0 12px;
+  accent-color: var(--blue);
+}
+.status-era + .status-era progress {
+  accent-color: var(--red);
+}
+.status-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.status-split b {
+  color: var(--ink);
+  font-weight: 650;
+}
+@media (max-width: 480px) {
+  .status {
+    margin-top: 22px;
+  }
+  .status-links {
+    gap: 6px;
+  }
+  .status-links a {
+    min-height: 38px;
+    padding: 0 12px;
+    font-size: 0.82rem;
+  }
+  .status-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .status-era {
+    padding: 14px;
+  }
+  .status .fine {
+    font-size: 0.8rem;
+  }
+}

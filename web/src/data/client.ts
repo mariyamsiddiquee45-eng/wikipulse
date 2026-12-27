@@ -1,4 +1,4 @@
-import type { Article, Day, Manifest, Methods, SearchShard, Status } from './types'
+import type { Article, Day } from './types'
 
 const BASE = `${import.meta.env.BASE_URL}data`
 
@@ -18,26 +18,10 @@ export async function fetchJson<T>(path: string, signal?: AbortSignal): Promise<
   return (await response.json()) as T
 }
 
-export function getManifest(signal?: AbortSignal): Promise<Manifest> {
-  return fetchJson<Manifest>('manifest.json', signal)
-}
-
 export function getDay(day: string, signal?: AbortSignal): Promise<Day> {
   return fetchJson<Day>(`days/${day}.json`, signal)
 }
 
 export function getArticle(slug: string, signal?: AbortSignal): Promise<Article> {
   return fetchJson<Article>(`articles/${slug.slice(0, 2)}/${slug}.json`, signal)
-}
-
-export function getSearchShard(prefix: string, signal?: AbortSignal): Promise<SearchShard> {
-  return fetchJson<SearchShard>(`search/${prefix}.json`, signal)
-}
-
-export function getMethods(signal?: AbortSignal): Promise<Methods> {
-  return fetchJson<Methods>('methods.json', signal)
-}
-
-export function getStatus(signal?: AbortSignal): Promise<Status> {
-  return fetchJson<Status>('status.json', signal)
 }

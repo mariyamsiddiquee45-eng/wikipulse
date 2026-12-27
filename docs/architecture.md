@@ -21,7 +21,7 @@ pipeline ingest -> cache + DuckDB -> candidates -> history
 
 ## Pipeline
 
-- `client.py` is the only network boundary. It sends `WikiPulse/<version> (<contact>)`,
+- `client.py` handles Wikimedia API requests. It sends `WikiPulse/<version> (<contact>)`,
   caches every response by request key, waits between requests, and backs off on 429 and
   5xx with a hard retry cap. Completed past days are immutable.
 - `ingest.py` writes top pageviews and daily edit analytics. A day is complete only when
@@ -33,9 +33,17 @@ pipeline ingest -> cache + DuckDB -> candidates -> history
   spike shape and rank features. Missing days are excluded, never imputed.
 - `classifier.py` trains and evaluates logistic regression and LightGBM with expanding
   time windows. Without enough human labels, export uses the rule-based score.
-- `embeddings.py` caches one all-MiniLM-L6-v2 vector per article (title plus summary).
-- `events.py` clusters a day's spikes with HDBSCAN, keeps singletons as single-article
-  events, and names each event after its highest-scoring member.
+- `summaries.py` fetches the plain-text Wikipedia extracts shown alongside measurements.
+- `events.py` groups same-day spikes by title overlap, keeps singletons, and names each
+  group after its highest-scoring member.
+- `forecast.py` evaluates next-day views with disjoint train, validation, calibration, and
+  holdout periods. Forecast evaluation does not drive the published spike detector.
+- `pulse.py` freezes daily watchlists. `pulse_model.py` forecasts counts and ranks
+  potential breakouts separately. `league.py` scores challengers against the
+  original count predictions once all three horizons have observed results.
+- `automation.py` schedules work independently of the web server. `timeline.py`
+  tracks modern rankings and legacy desktop counts separately. `releases.py`
+  verifies static files and switches the served release atomically.
 - `export.py` builds a staging directory, validates every document against `schemas/`,
   enforces the day-file gzip budget, hashes every file, and only then replaces the
   published export.
@@ -51,11 +59,12 @@ DuckDB holds the working set; Parquet snapshots are written beside it.
 | `edits` | day, article | daily top-100 edited pages |
 | `article_meta` | article | title, description, extract, URL |
 | `days` | day | completeness and failure note |
+| `processed_days` | day | days that completed spike grouping, including no-event days |
 | `spikes` | spike_id | detected features and scores |
 | `events` | event_id | clustered events and members |
 | `runs` | run_id | start, finish, counts, failures |
 
-Raw responses live under `data/cache/`; DuckDB, Parquet, embeddings, models, reports and
+Raw responses live under `data/cache/`. DuckDB, Parquet, models, reports and
 exports all stay under `data/`. Nothing under `data/` is committed.
 
 ## Frontend
@@ -67,14 +76,22 @@ fetches its JSON on demand.
 
 Data files live under `/data/` on the same origin. The manifest drives cache busting and
 the archive scrubber. Search is sharded by the first two characters of the slug and indexed
-with MiniSearch in the browser.
+by title and description in the browser.
 
-The theme is a token set in `web/src/styles/tokens.css`. `public/theme.js` applies a stored
-choice before React starts, so there is no flash. No inline scripts or styles are used.
+The reader offers light and black themes. Watchlist charts distinguish observations
+from expected counts and intervals. The accuracy page separates retrospective
+comparisons from forecasts recorded before their targets.
+
+The build writes a route-specific HTML copy for every published day and event and up to
+5,000 article pages, with its title, description, canonical URL, and social metadata. The
+React app remains client-rendered. The same build writes an RSS feed for recent events and a
+`404.html` fallback. Prerendered routes count toward the host file limit, so a five-year
+archive needs object storage before it can stay on the free plan.
 
 ## Hosting and security
 
-- Cloudflare Pages, direct upload of `web/dist`.
+- Serve the verified `current` release from a static host, or upload `web/dist`
+  directly to Cloudflare Pages. Never serve the working directory.
 - `web/public/_headers` sets CSP without `unsafe-inline`, clickjacking protection, a
   restrictive permissions policy, immutable hashed assets and short JSON caching.
 - No CORS headers are added; all data is same-origin.
@@ -83,11 +100,8 @@ choice before React starts, so there is no flash. No inline scripts or styles ar
 ## Budget
 
 - Target host: about 8 GB RAM, dual-core i3, no GPU.
-- Peak pipeline RAM stays below 4 GB; PyTorch is CPU-only in the container.
+- The pipeline targets a CPU-only host with a 4 GB peak memory budget.
 - Incremental daily compute target: under 15 minutes excluding rate-limit waits.
-- Initial JavaScript is about 154 KB transfer on the home page.
-- Lighthouse on the desktop profile: performance 1.0, accessibility 1.0, LCP about 250 ms,
-  CLS 0.
 
 ## Repository map
 

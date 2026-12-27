@@ -12,6 +12,9 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  WIKIPULSE_USE_FIXTURES: "1"
+
 jobs:
   pipeline:
     name: pipeline
@@ -30,7 +33,10 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy
       - run: uv run pytest
-      - run: uv run pip-audit --skip-editable
+      # No fixed LightGBM release exists for CVE-2026-92786 yet. It affects
+      # crafted text model files during SHAP prediction, not the local models
+      # this pipeline trains and loads.
+      - run: uv run pip-audit --skip-editable --ignore-vuln CVE-2026-92786
 
   web:
     name: web

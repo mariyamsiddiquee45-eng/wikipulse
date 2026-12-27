@@ -1,12 +1,13 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-const root = resolve(import.meta.dirname, '../src/assets/svg')
+const root = resolve(import.meta.dirname, '../public')
 const failures = []
 const limit = 30 * 1024
 
 function walk(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    if (entry.name === 'data') continue
     const path = join(directory, entry.name)
     if (entry.isDirectory()) {
       walk(path)
@@ -24,7 +25,7 @@ function walk(directory) {
   }
 }
 
-walk(root)
+if (existsSync(root)) walk(root)
 if (failures.length) {
   console.error(failures.join('\n'))
   process.exit(1)

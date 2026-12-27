@@ -14,9 +14,11 @@ import joblib
 import numpy as np
 import pandas as pd
 from lightgbm import LGBMClassifier
+from sklearn.impute import SimpleImputer
 from sklearn.inspection import permutation_importance
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
+    accuracy_score,
     brier_score_loss,
     confusion_matrix,
     precision_recall_curve,
@@ -27,7 +29,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.utils.class_weight import compute_sample_weight
 
 from wikipulse.config import Settings
-from wikipulse.labels import LabelRow, load_labels
+from wikipulse.labels import LABELS, LabelRow, load_labels
 
 logger = logging.getLogger(__name__)
 
@@ -66,11 +68,33 @@ class TrainingReport:
     classes: list[str]
 
 
+def date_holdout(frame: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Reserve the newest fifth of distinct dates before fitting or selecting a model."""
+    days = np.sort(frame["day"].unique())
+    if len(days) < 2:
+        raise ClassifierError("Need at least two distinct days for a date holdout")
+    cutoff = days[len(days) * 4 // 5]
+    test = frame["day"] >= cutoff
+    return frame[~test], frame[test]
+
+
+def _window(train: pd.DataFrame, test: pd.DataFrame) -> dict[str, Any]:
+    return {
+        "train_start": train["day"].min().isoformat(),
+        "train_end": train["day"].max().isoformat(),
+        "test_start": test["day"].min().isoformat(),
+        "test_end": test["day"].max().isoformat(),
+        "train_rows": len(train),
+        "test_rows": len(test),
+        "majority_class": str(train["label"].mode().iloc[0]),
+    }
+
+
 def expanding_splits(days: pd.Series, n_splits: int = 4) -> list[tuple[np.ndarray, np.ndarray]]:
     """Return expanding-window train/validation masks; validation never precedes training."""
     unique = np.sort(days.unique())
-    if len(unique) < 8:
-        raise ClassifierError("Need at least eight distinct days for time-series validation")
+    if n_splits < 1:
+        raise ClassifierError("Need at least one validation fold")
     start = max(1, len(unique) // 2)
     fold = max(1, (len(unique) - start) // n_splits)
     splits: list[tuple[np.ndarray, np.ndarray]] = []
@@ -111,7 +135,16 @@ def _fit_model(kind: str, features: pd.DataFrame, labels: pd.Series) -> Pipeline
         )
     else:
         raise ClassifierError(f"Unknown model {kind!r}")
-    pipeline = Pipeline([("scale", StandardScaler()), ("model", classifier)])
+    pipeline = Pipeline(
+        [
+            (
+                "impute",
+                SimpleImputer(strategy="median", keep_empty_features=True, add_indicator=True),
+            ),
+            ("scale", StandardScaler()),
+            ("model", classifier),
+        ]
+    )
     if kind == "lightgbm":
         weights = compute_sample_weight("balanced", labels)
         pipeline.fit(features, labels, model__sample_weight=weights)
@@ -121,21 +154,16 @@ def _fit_model(kind: str, features: pd.DataFrame, labels: pd.Series) -> Pipeline
 
 
 def _feature_frame(frame: pd.DataFrame) -> pd.DataFrame:
-    data = pd.DataFrame(index=frame.index)
-    for column in FEATURE_COLUMNS:
-        if column in frame.columns:
-            data[column] = pd.to_numeric(frame[column], errors="coerce")
-        else:
-            data[column] = np.nan
-    data["edit_surge"] = data["edit_surge"].fillna(0.0)
-    return data.fillna(-1.0)
+    raw = frame.reindex(columns=FEATURE_COLUMNS)
+    data: pd.DataFrame = raw.apply(pd.to_numeric, errors="coerce")
+    return data.astype(float).replace([np.inf, -np.inf], np.nan)
 
 
 def _event_probability(model: Pipeline, features: pd.DataFrame) -> np.ndarray:
     classes = list(model.named_steps["model"].classes_)
-    probabilities = model.predict_proba(features)
-    index = classes.index("event") if "event" in classes else probabilities.shape[1] - 1
-    return np.asarray(probabilities[:, index], dtype=float)
+    if "event" not in classes:
+        return np.zeros(len(features))
+    return np.asarray(model.predict_proba(features)[:, classes.index("event")], dtype=float)
 
 
 def evaluate_predictions(
@@ -145,11 +173,9 @@ def evaluate_predictions(
     classes: list[str],
 ) -> dict[str, Any]:
     """Compute per-class metrics, calibration, PR points and precision at k."""
-    labels = sorted(classes)
-    per_class, macro = _classification_metrics(truth, predicted, labels)
-    matrix = confusion_matrix(truth, predicted, labels=labels).tolist()
-    precision, recall, _ = precision_recall_curve(truth == "event", event_probability)
-    if len(precision):
+    metrics = classification_metrics(truth, predicted, classes)
+    if (truth == "event").any():
+        precision, recall, _ = precision_recall_curve(truth == "event", event_probability)
         step = max(1, len(precision) // 50)
         pr_points = [
             {"precision": round(float(p), 6), "recall": round(float(r), 6)}
@@ -160,21 +186,22 @@ def evaluate_predictions(
     calibration = _calibration(truth == "event", event_probability)
     precision_at_k = _precision_at_k(truth == "event", event_probability)
     return {
-        "macro_f1": macro,
-        "event_f1": per_class.get("event", {}).get("f1", 0.0),
-        "per_class": per_class,
-        "confusion_matrix": matrix,
-        "classes": labels,
+        **metrics,
+        "event_f1": metrics["per_class"].get("event", {}).get("f1", 0.0),
         "precision_at_k": precision_at_k,
         "calibration": calibration,
         "pr_curve": pr_points,
-        "brier": round(float(brier_score_loss(truth == "event", event_probability)), 6),
+        "brier": round(
+            float(brier_score_loss(truth == "event", event_probability, pos_label=True)), 6
+        ),
     }
 
 
-def _classification_metrics(
-    truth: pd.Series, predicted: np.ndarray, labels: list[str]
-) -> tuple[dict[str, dict[str, float]], float]:
+def classification_metrics(
+    truth: pd.Series, predicted: np.ndarray, classes: list[str]
+) -> dict[str, Any]:
+    """Report a fixed class axis for the model and its training-majority comparator."""
+    labels = sorted(classes)
     precision, recall, f1, support = precision_recall_fscore_support(
         truth, predicted, labels=labels, zero_division=0
     )
@@ -187,11 +214,28 @@ def _classification_metrics(
         }
         for index, label in enumerate(labels)
     }
-    macro = round(
-        float(np.mean([per_class[label]["f1"] for label in labels])),
-        6,
-    )
-    return per_class, macro
+    return {
+        "rows": len(truth),
+        "accuracy": round(float(accuracy_score(truth, predicted)), 6),
+        "macro_f1": round(float(np.mean(f1)), 6),
+        "per_class": per_class,
+        "confusion_matrix": confusion_matrix(truth, predicted, labels=labels).tolist(),
+        "classes": labels,
+    }
+
+
+def holdout_summary(
+    train: pd.DataFrame, test: pd.DataFrame, metrics: dict[str, Any]
+) -> dict[str, Any]:
+    """Compare a date-held-out model and a constant fitted only to earlier labels."""
+    window = _window(train, test)
+    return {
+        **window,
+        "metrics": metrics,
+        "majority": classification_metrics(
+            test["label"], np.repeat(window["majority_class"], len(test)), metrics["classes"]
+        ),
+    }
 
 
 def _calibration(truth: pd.Series, probabilities: np.ndarray) -> list[dict[str, float | str]]:
@@ -227,10 +271,11 @@ def _precision_at_k(truth: pd.Series, probabilities: np.ndarray) -> dict[str, fl
 def baseline_metrics(frame: pd.DataFrame) -> dict[str, dict[str, float]]:
     """Evaluate baselines A (rule), B (rank) and C (weekly ratio) on the same rows."""
     truth = (frame["label"] == "event").astype(int)
+    data = _feature_frame(frame)
     predictions = {
-        "A_rule": (frame["z_score"] >= 3.0) & (frame["views"] >= 1000),
-        "B_rank": frame["rank"] <= 100,
-        "C_week_ratio": frame["week_ratio"] >= 2.0,
+        "A_rule": (data["z_score"] >= 3.0) & (data["views"] >= 1000),
+        "B_rank": data["rank"] <= 100,
+        "C_week_ratio": data["week_ratio"] >= 2.0,
     }
     result: dict[str, dict[str, float]] = {}
     for name, predicted in predictions.items():
@@ -253,14 +298,19 @@ def cross_validate(
     features = _feature_frame(ordered)
     labels = ordered["label"].astype(str)
     validation_frames: list[pd.DataFrame] = []
+    folds: list[dict[str, Any]] = []
     for train_mask, validation_mask in expanding_splits(ordered["day"], n_splits):
         train_labels = labels[train_mask]
         if train_labels.nunique() < 2:
             continue
         model = _fit_model(kind, features[train_mask], train_labels)
         validation = ordered[validation_mask].copy()
-        validation["predicted"] = model.predict(features[validation_mask])
-        validation["event_probability"] = _event_probability(model, features[validation_mask])
+        validation_features = features[validation_mask]
+        window = _window(ordered[train_mask], validation)
+        validation["majority"] = window["majority_class"]
+        validation["predicted"] = model.predict(validation_features)
+        validation["event_probability"] = _event_probability(model, validation_features)
+        folds.append(window)
         validation_frames.append(validation)
     if not validation_frames:
         return None, {}, pd.DataFrame()
@@ -271,6 +321,10 @@ def cross_validate(
         pooled["event_probability"].to_numpy(dtype=float),
         sorted(labels.unique().tolist()),
     )
+    metrics["folds"] = folds
+    metrics["majority"] = classification_metrics(
+        pooled["label"], pooled["majority"].to_numpy(), metrics["classes"]
+    )
     return model, metrics, pooled
 
 
@@ -278,12 +332,17 @@ def build_training_frame(
     connection: duckdb.DuckDBPyConnection, labels: dict[str, LabelRow]
 ) -> pd.DataFrame:
     """Join stored spike features with human labels."""
-    rows = connection.execute("SELECT spike_id, day, features FROM spikes").fetchall()
+    rows = connection.execute(
+        """
+        SELECT spike_id, day, features FROM spikes
+        WHERE spike_id IN (SELECT unnest(?))
+        ORDER BY day, spike_id
+        """,
+        [list(labels)],
+    ).fetchall()
     records: list[dict[str, Any]] = []
     for spike_id, day, features_json in rows:
-        label = labels.get(str(spike_id))
-        if label is None:
-            continue
+        label = labels[str(spike_id)]
         features = json.loads(features_json)
         if not isinstance(features, dict):
             continue
@@ -292,7 +351,7 @@ def build_training_frame(
                 "spike_id": str(spike_id),
                 "day": day,
                 "label": label.label,
-                **features,
+                **{column: features.get(column) for column in FEATURE_COLUMNS},
             }
         )
     return pd.DataFrame(records)
@@ -312,10 +371,13 @@ def train_classifier(
         raise ClassifierError(f"Need at least {MIN_LABELS} labels to train; found {len(frame)}")
     if frame["label"].nunique() < 2:
         raise ClassifierError("Need at least two label classes to train")
+    if frame["day"].nunique() < 8:
+        raise ClassifierError("Need at least eight distinct days for time-series validation")
+    development, test = date_holdout(frame)
     results: dict[str, dict[str, Any]] = {}
     pooled_frames: dict[str, pd.DataFrame] = {}
     for kind in kinds:
-        model, metrics, pooled = cross_validate(frame, kind, n_splits)
+        model, metrics, pooled = cross_validate(development, kind, n_splits)
         if model is not None:
             results[kind] = metrics
             pooled_frames[kind] = pooled
@@ -325,13 +387,28 @@ def train_classifier(
     best_metrics = results[best_name]
     pooled = pooled_frames[best_name]
     baselines = baseline_metrics(pooled)
-    # The saved artifact must be trained on all labels, not just the last fold.
-    final_model = _fit_model(best_name, _feature_frame(frame), frame["label"].astype(str))
-    importance_sample = frame.sample(n=min(1000, len(frame)), random_state=42)
+    evaluation_model = _fit_model(
+        best_name, _feature_frame(development), development["label"].astype(str)
+    )
+    test_features = _feature_frame(test)
+    test_labels = test["label"].astype(str)
+    test_metrics = evaluate_predictions(
+        test_labels,
+        evaluation_model.predict(test_features),
+        _event_probability(evaluation_model, test_features),
+        sorted(frame["label"].unique().tolist()),
+    )
+    holdout = holdout_summary(development, test, test_metrics)
+    holdout["baselines"] = baseline_metrics(test)
+    eligible = (
+        test_metrics["event_f1"] > holdout["baselines"]["A_rule"]["f1"]
+        and test_metrics["macro_f1"] > holdout["majority"]["macro_f1"]
+        and all(test_metrics["per_class"].get(label, {}).get("f1", 0) > 0 for label in LABELS)
+    )
     permutation = permutation_importance(
-        final_model,
-        _feature_frame(importance_sample),
-        importance_sample["label"].astype(str),
+        evaluation_model,
+        test_features,
+        test_labels,
         n_repeats=5,
         random_state=42,
         scoring="f1_macro",
@@ -341,20 +418,21 @@ def train_classifier(
         for column, value in zip(FEATURE_COLUMNS, permutation.importances_mean, strict=True)
     }
     gain_importance: dict[str, float] = {}
-    inner_model = final_model.named_steps["model"]
+    inner_model = evaluation_model.named_steps["model"]
     if hasattr(inner_model, "feature_importances_"):
+        names = evaluation_model.named_steps["impute"].get_feature_names_out(FEATURE_COLUMNS)
         gain_importance = {
             column: round(float(value), 6)
-            for column, value in zip(FEATURE_COLUMNS, inner_model.feature_importances_, strict=True)
+            for column, value in zip(names, inner_model.feature_importances_, strict=True)
         }
 
+    # Refit only after locking all evidence from the unseen dates.
+    final_model = _fit_model(best_name, _feature_frame(frame), frame["label"].astype(str))
     settings.models_dir.mkdir(parents=True, exist_ok=True)
     model_path = settings.models_dir / "classifier.joblib"
     joblib.dump(final_model, model_path)
     data_hash = hashlib.sha256(
-        frame.sort_values("spike_id")[["spike_id", "label", *FEATURE_COLUMNS]]
-        .to_csv(index=False)
-        .encode()
+        frame[["spike_id", "day", "label", *FEATURE_COLUMNS]].to_csv(index=False).encode()
     ).hexdigest()
     metadata = {
         "model": best_name,
@@ -362,9 +440,13 @@ def train_classifier(
         "data_hash": data_hash,
         "generated_at": datetime.now(UTC).isoformat(),
         "labels": len(frame),
+        "provenance": "Human labels only",
+        "unmatched_labels": len(labels) - len(frame),
         "classes": sorted(frame["label"].unique().tolist()),
         "metrics": best_metrics,
         "baselines": baselines,
+        "holdout": holdout,
+        "eligible_for_daily": eligible,
         "permutation_importance": permutation_importance_values,
         "gain_importance": gain_importance,
         "n_splits": n_splits,
@@ -378,7 +460,7 @@ def train_classifier(
         render_report(best_name, results, baselines, frame, metadata), encoding="utf-8"
     )
     (settings.reports_dir / "classifier.json").write_text(
-        json.dumps({"model": best_name, "metrics": results, "baselines": baselines}, indent=2),
+        json.dumps({**metadata, "metrics": results}, indent=2, sort_keys=True),
         encoding="utf-8",
     )
     return TrainingReport(
@@ -404,20 +486,29 @@ def render_report(
         "",
         f"Generated: {metadata['generated_at']}",
         f"Labels: {metadata['labels']} ({', '.join(metadata['classes'])})",
-        f"Validation: expanding-window time-series splits, {metadata['n_splits']} folds",
-        "No random splits are used.",
+        f"Validation: {len(results[best_name]['folds'])} expanding windows before the holdout.",
+        "Models are selected by pooled event F1. Each fold uses its own training majority.",
         "",
         "## Models",
         "",
-        "| Model | Event precision | Event recall | Event F1 | Macro F1 | Brier |",
-        "| --- | --- | --- | --- | --- | --- |",
+        "| Model | Accuracy | Event precision | Event recall | Event F1 | Macro F1 | Brier |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     for name, metrics in results.items():
         event = metrics["per_class"].get("event", {})
         lines.append(
-            f"| {name} | {event.get('precision', 0):.3f} | {event.get('recall', 0):.3f} | "
+            f"| {name} | {metrics['accuracy']:.3f} | {event.get('precision', 0):.3f} | "
+            f"{event.get('recall', 0):.3f} | "
             f"{event.get('f1', 0):.3f} | {metrics['macro_f1']:.3f} | {metrics['brier']:.3f} |"
         )
+    best = results[best_name]
+    majority = best["majority"]
+    event = majority["per_class"].get("event", {})
+    lines.append(
+        f"| Majority | {majority['accuracy']:.3f} | {event.get('precision', 0):.3f} | "
+        f"{event.get('recall', 0):.3f} | {event.get('f1', 0):.3f} | "
+        f"{majority['macro_f1']:.3f} | - |"
+    )
     lines += [
         "",
         f"Selected: {best_name}",
@@ -432,7 +523,6 @@ def render_report(
             f"| {name} | {metrics['precision']:.3f} | {metrics['recall']:.3f} | "
             f"{metrics['f1']:.3f} |"
         )
-    best = results[best_name]
     lines += [
         "",
         "## Per-class metrics",
@@ -463,9 +553,31 @@ def render_report(
             f"| {bucket['bin']} | {bucket['count']} | {bucket['predicted']:.3f} | "
             f"{bucket['observed']:.3f} |"
         )
+    holdout = metadata["holdout"]
     lines += [
         "",
-        "## Permutation importance",
+        "## Date holdout",
+        "",
+        f"Training: {holdout['train_start']} to {holdout['train_end']} "
+        f"({holdout['train_rows']} rows). Test: {holdout['test_start']} to "
+        f"{holdout['test_end']} ({holdout['test_rows']} rows).",
+        f"Training majority: {holdout['majority_class']}. "
+        f"Rule event F1: {holdout['baselines']['A_rule']['f1']:.3f}.",
+        f"Eligible for opt-in daily scoring: {metadata['eligible_for_daily']}.",
+        "",
+        "| Model | Accuracy | Macro F1 | Class | Precision | Recall | F1 | Support |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for name, scores in ((best_name, holdout["metrics"]), ("Majority", holdout["majority"])):
+        for label, values in scores["per_class"].items():
+            lines.append(
+                f"| {name} | {scores['accuracy']:.3f} | {scores['macro_f1']:.3f} | "
+                f"{label} | {values['precision']:.3f} | {values['recall']:.3f} | "
+                f"{values['f1']:.3f} | {values['support']} |"
+            )
+    lines += [
+        "",
+        "## Permutation importance on the date holdout",
         "",
         "| Feature | Mean F1 drop |",
         "| --- | --- |",
@@ -477,7 +589,7 @@ def render_report(
     if metadata["gain_importance"]:
         lines += [
             "",
-            "## LightGBM gain importance",
+            "## LightGBM gain importance from pre-holdout training",
             "",
             "| Feature | Gain |",
             "| --- | --- |",
@@ -492,11 +604,21 @@ def render_report(
         "",
         f"- Only {len(frame)} labeled spikes were available; classes may be imbalanced.",
         "- Labels are human judgments about newsworthiness, not ground truth.",
+        "- Missing features use training medians and missingness indicators. "
+        "Entirely absent training columns use zero.",
         "- Half-life is unknown for spikes detected on their peak day.",
         "- Edit-surge data publishes late and is missing for recent spikes.",
         "",
     ]
     return "\n".join(lines)
+
+
+def classifier_ready(settings: Settings) -> bool:
+    """Require positive held-out evidence before opting a saved model into daily use."""
+    metadata = settings.models_dir / "classifier.json"
+    if not metadata.is_file() or not (settings.models_dir / "classifier.joblib").is_file():
+        return False
+    return json.loads(metadata.read_text(encoding="utf-8")).get("eligible_for_daily") is True
 
 
 def load_model(settings: Settings) -> Pipeline | None:
