@@ -2,7 +2,7 @@
 
 WikiPulse tracks changes in English Wikipedia traffic. The reader ranks articles by excess views, compares up to three histories and shows how dated forecasts turned out. A Python batch job publishes a static React site. Readers need no account, API key or database connection.
 
-Fork of [mariyamsiddiquee45-eng/wikipulse](https://github.com/mariyamsiddiquee45-eng/wikipulse). Independent of Wikimedia and Wikipedia.
+Integrated into [mariyamsiddiquee45-eng/wikipulse](https://github.com/mariyamsiddiquee45-eng/wikipulse) from the self-hosted edition at [whomeNOme/wikipulse](https://github.com/whomeNOme/wikipulse). Independent of Wikimedia and Wikipedia.
 
 ## Forecast performance
 
@@ -22,7 +22,7 @@ The watchlist forecasts counts 1, 3 and 7 days after issue using observations th
 Use Node.js 24 and npm. The fixture build needs neither a Wikimedia contact nor a Python environment. It demonstrates the interface, not a live archive.
 
 ```sh
-git clone https://github.com/whomeNOme/wikipulse.git
+git clone https://github.com/mariyamsiddiquee45-eng/wikipulse.git
 cd wikipulse
 npm ci --prefix web
 WIKIPULSE_USE_FIXTURES=1 npm run build --prefix web
@@ -88,4 +88,4 @@ WIKIPULSE_USE_FIXTURES=1 npm run check --prefix web
 
 Wikimedia analytics and Wikidata are CC0. Wikipedia extracts retain CC BY-SA 4.0 with source links. The historical sample uses [Godahewa et al., Monash Wikipedia Daily](https://doi.org/10.5281/zenodo.4656080) under CC BY 4.0, filtered to English articles, matched to [title identifiers](https://huggingface.co/datasets/mitansh77/web-traffic-time-series-forecasting) and converted to long format with missing cells omitted.
 
-The upstream repository grants no software license. This fork preserves that status. Public visibility is not a general license to reuse or redistribute the code. Obtain permission from the rights holders for uses not otherwise authorized.
+The upstream repository grants no software license. This integration preserves that status. Public visibility is not a general license to reuse or redistribute the code. Obtain permission from the rights holders for uses not otherwise authorized.
