@@ -2,8 +2,6 @@
 
 WikiPulse tracks changes in English Wikipedia traffic. The reader ranks articles by excess views, compares up to three histories and shows how dated forecasts turned out. A Python batch job publishes a static React site. Readers need no account, API key or database connection.
 
-Integrated into [mariyamsiddiquee45-eng/wikipulse](https://github.com/mariyamsiddiquee45-eng/wikipulse) from the self-hosted edition at [whomeNOme/wikipulse](https://github.com/whomeNOme/wikipulse). Independent of Wikimedia and Wikipedia.
-
 ## Forecast performance
 
 Mean absolute error in daily views, rounded to one decimal. Lower is better. Each row uses the same observed targets for every model. The [benchmark](pipeline/src/wikipulse/challengers.py) gives each model 192 observations per article and scores 36 articles per cutoff across three horizons.
